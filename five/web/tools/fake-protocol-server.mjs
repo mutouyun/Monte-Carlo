@@ -27,7 +27,7 @@ function parseScene(argv) {
 }
 
 const scene = parseScene(process.argv.slice(2));
-if (scene !== 'faults' && scene !== 'draw') {
+if (scene !== 'faults' && scene !== 'draw' && scene !== 'perf') {
   process.stderr.write(`fake-protocol-server: unknown scene ${scene}\n`);
   process.exit(2);
 }
@@ -49,6 +49,8 @@ let errorSent = false;
 let errorReconciled = false;
 let aiRequestCount = 0;
 let lastAiRequestId = 0;
+let perfMoves = [];
+let perfHuman = null;
 
 function send(message) {
   process.stdout.write(JSON.stringify(message) + '\n');
@@ -199,6 +201,17 @@ function handleCommand(msg) {
       respond(id, 'new_game', { ok: true, data: { state: draw } });
       return;
     }
+    if (scene === 'perf') {
+      session = 'sfp1';
+      perfMoves = [];
+      for (let i = 0; i < 200; i += 1) {
+        perfMoves.push({ color: i % 2 === 0 ? 'black' : 'white', x: i % 15, y: Math.floor(i / 15), source: i % 2 === 0 ? 'human' : 'ai' });
+      }
+      perfHuman = null;
+      current = stateFor({ version: 1, phase: 'human_turn', moves: perfMoves });
+      respond(id, 'new_game', { ok: true, data: { state: current } });
+      return;
+    }
     session = `sf${gameCount}`;
     conflictServed = false;
     conflictReconciled = false;
@@ -230,6 +243,15 @@ function handleCommand(msg) {
       err.error.details = { current_state_version: 2 };
       err.error.state_version = 2;
       respond(id, 'make_move', err);
+      return;
+    }
+    if (scene === 'perf') {
+      const x = payload && Number.isInteger(payload.x) ? payload.x : 5;
+      const y = payload && Number.isInteger(payload.y) ? payload.y : 13;
+      perfHuman = { x, y };
+      perfMoves = [...perfMoves, { color: 'black', x, y, source: 'human' }];
+      respond(id, 'make_move', { ok: true, data: { state_version: 2 } });
+      sendState(stateFor({ version: 2, phase: 'ai_turn', moves: perfMoves }));
       return;
     }
     // Only the conflict scenario is scripted; acknowledge without changing the game.
@@ -286,6 +308,76 @@ function handleCommand(msg) {
         });
         setTimeout(() => sendState(afterAiCompletedState(rid)), 25);
       }, 100);
+    }, 20);
+    return;
+  }
+  if (name === 'request_ai' && scene === 'perf') {
+    const rid = 301;
+    respond(id, 'request_ai', { ok: true, data: { request_id: rid } });
+    setTimeout(() => {
+      sendState(stateFor({ version: 3, phase: 'ai_thinking', moves: perfMoves, activeRequestId: rid }));
+      const occupied = new Set(perfMoves.map((m) => `${m.x},${m.y}`));
+      let aiMove = { x: 0, y: 0 };
+      outer: for (let y = 0; y < 15; y += 1) {
+        for (let x = 0; x < 15; x += 1) {
+          if (!occupied.has(`${x},${y}`) && !(perfHuman && perfHuman.x === x && perfHuman.y === y)) {
+            aiMove = { x, y };
+            break outer;
+          }
+        }
+      }
+      const total = 80;
+      for (let k = 1; k <= total; k += 1) {
+        setTimeout(() => {
+          const payload2 = clone(fixture.get('evt_thinking_ai_move').payload);
+          payload2.request_id = rid;
+          payload2.purpose = 'ai_move';
+          payload2.state_version = 3;
+          payload2.elapsed_ms = k * 25;
+          payload2.stats = {
+            ...payload2.stats,
+            elapsed_ms: k * 25,
+            simulations: k * 100,
+            nodes: 140 + k,
+            depth: 6,
+            nps: 8000,
+            threads_effective: 4,
+          };
+          payload2.candidates = [
+            { x: aiMove.x, y: aiMove.y, visits: k * 45, q: 0.58, prior: 0.2, score: 0.65 },
+            { x: (aiMove.x + 1) % 15, y: aiMove.y, visits: k * 28, q: 0.52, prior: 0.15, score: 0.55 },
+            { x: (aiMove.x + 2) % 15, y: aiMove.y, visits: k * 22, q: 0.50, prior: 0.12, score: 0.50 },
+            { x: (aiMove.x + 3) % 15, y: aiMove.y, visits: k * 16, q: 0.48, prior: 0.10, score: 0.46 },
+            { x: (aiMove.x + 4) % 15, y: aiMove.y, visits: k * 11, q: 0.45, prior: 0.08, score: 0.42 },
+          ];
+          event('thinking', payload2);
+        }, k * 25);
+      }
+      setTimeout(() => {
+        const done = clone(fixture.get('evt_search_finished_completed').payload);
+        done.request_id = rid;
+        done.purpose = 'ai_move';
+        done.state_version = 3;
+        done.outcome = 'completed';
+        done.stop_reason = 'time_limit';
+        done.best = aiMove;
+        done.candidates = [
+          { x: aiMove.x, y: aiMove.y, visits: total * 45, q: 0.58, prior: 0.2, score: 0.65 },
+          { x: (aiMove.x + 1) % 15, y: aiMove.y, visits: total * 28, q: 0.52, prior: 0.15, score: 0.55 },
+        ];
+        done.stats = {
+          ...done.stats,
+          elapsed_ms: total * 25,
+          simulations: total * 100,
+          nodes: 140 + total,
+          depth: 6,
+          nps: 8000,
+          threads_effective: 4,
+        };
+        event('search_finished', done);
+        perfMoves = [...perfMoves, { color: 'white', x: aiMove.x, y: aiMove.y, source: 'ai', request_id: rid }];
+        setTimeout(() => sendState(stateFor({ version: 4, phase: 'human_turn', moves: perfMoves })), 20);
+      }, 10 + total * 25 + 30);
     }, 20);
     return;
   }

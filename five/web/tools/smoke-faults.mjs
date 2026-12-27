@@ -170,6 +170,7 @@ async function main() {
   let profile = null;
   let faultGateway = null;
   let drawGateway = null;
+  let perfGateway = null;
   let failure = null;
   try {
     profile = fs.mkdtempSync(path.join(os.tmpdir(), 'five-faults-'));
@@ -250,15 +251,69 @@ async function main() {
     assert(s.newGameText === '再来一局' && s.newGamePrimary === true && s.undoPrimary === false, 'draw game offers rematch as the primary action');
     const drawShot = await writeShot(cdp, args.outDir, 'p3a-draw-a-ink.png');
     assert(!s.bodyText.includes('model_not_found') && !s.bodyText.includes('nn-preview'), 'draw UI exposes no model registry/error codes');
-    assert(errors.length === 0, `no browser console/runtime errors in fault scenes: ${JSON.stringify(errors.slice(0, 5))}`);
+
+    await drawGateway.close();
+    drawGateway = null;
+
+    // ---------- scene 3: 200-stone long game + 80 high-frequency (40Hz) thinking updates ----------
+    perfGateway = await startGateway({
+      distDir: DIST_DIR, serverBin: process.execPath, serverArgs: [FAKE_SERVER, '--scene', 'perf'],
+      openBrowser: false, logger,
+    });
+    const perfToken = perfGateway.token;
+    const perfStart = Date.now();
+    loaded = cdp.waitEvent('Page.loadEventFired', 20000);
+    await cdp.send('Page.navigate', { url: perfGateway.browserUrl });
+    await loaded.catch(() => {});
+    s = await waitFor(cdp, 'long game ready', (x) => x.appState === 'ready' && x.phase === 'human_turn' && x.moves === '200'
+      && x.occupied.black === 100 && x.occupied.white === 100 && x.readyState === 'complete', 12000);
+    const longGameLoadMs = Date.now() - perfStart;
+    assert(s.points === 225 && s.title === '轮到你落子' && s.modelRowHidden === true, '200-stone long game renders from state');
+    const longShot = await writeShot(cdp, args.outDir, 'p3a-longgame-a-ink.png');
+    await evaluate(cdp, `(() => {
+      const card = document.querySelector('[data-testid="search-card"]');
+      const stats = document.querySelector('[data-testid="search-stats"]');
+      const cand = document.querySelector('[data-testid="candidate-list"]');
+      const detail = document.querySelector('[data-testid="search-details-body"]');
+      const perf = { updates: 0, first: 0, last: 0, longTasks: 0, maxCandidates: 0 };
+      window.__fivePerf = perf;
+      try { new PerformanceObserver((list) => { perf.longTasks += list.getEntries().length; }).observe({ entryTypes: ['longtask'] }); } catch (e) { /* unsupported */ }
+      const record = () => {
+        if (!card || card.hidden) return;
+        const now = performance.now();
+        if (!perf.first) perf.first = now;
+        perf.last = now;
+        perf.updates += 1;
+        const count = cand ? cand.querySelectorAll('li').length : 0;
+        if (count > perf.maxCandidates) perf.maxCandidates = count;
+      };
+      window.__fivePerfObs = new MutationObserver(record);
+      window.__fivePerfObs.observe(stats, { childList: true, subtree: true, characterData: true });
+      window.__fivePerfObs.observe(cand, { childList: true, subtree: true });
+      window.__fivePerfObs.observe(detail, { childList: true, subtree: true, characterData: true });
+      const point = document.querySelector('.board-point[data-legal="true"]');
+      if (point) point.click();
+      return true;
+    })()`);
+    s = await waitFor(cdp, 'high-frequency search completes', (x) => x.phase === 'human_turn' && x.moves === '202'
+      && x.occupied.black === 101 && x.occupied.white === 101, 15000);
+    const perf = await evaluate(cdp, `(() => { window.__fivePerfObs && window.__fivePerfObs.disconnect(); return window.__fivePerf || {}; })()`);
+    assert(perf.updates >= 50 && perf.maxCandidates === 5 && (perf.last - perf.first) > 500 && perf.longTasks <= 10,
+      `high-frequency progress/long-game stress (${JSON.stringify({ ...perf, spanMs: Math.round((perf.last || 0) - (perf.first || 0)) })})`);
+    assert(longGameLoadMs < 5000, `200-stone board ready within 5s (${longGameLoadMs}ms)`);
+    await perfGateway.close();
+    perfGateway = null;
+
+    assert(errors.length === 0, `no browser console/runtime errors in fault/perf scenes: ${JSON.stringify(errors.slice(0, 5))}`);
     const storage = await evaluate(cdp, `(() => { try { return JSON.stringify(localStorage); } catch { return ''; } })()`);
-    assert(!s.url.includes(faultToken) && !s.url.includes(drawToken), 'URL carries no bootstrap token');
-    assert(!s.bodyText.includes(drawToken) && !s.bodyText.includes(faultToken), 'body carries no bootstrap token');
-    assert(!storage.includes(drawToken) && !storage.includes(faultToken), 'localStorage carries no bootstrap token');
+    assert(!s.url.includes(faultToken) && !s.url.includes(drawToken) && !s.url.includes(perfToken), 'URL carries no bootstrap token');
+    assert(!s.bodyText.includes(drawToken) && !s.bodyText.includes(faultToken) && !s.bodyText.includes(perfToken), 'body carries no bootstrap token');
+    assert(!storage.includes(drawToken) && !storage.includes(faultToken) && !storage.includes(perfToken), 'localStorage carries no bootstrap token');
 
     console.log(`SMOKE_FAULTS faults=${JSON.stringify(faultSummary)}`);
     console.log('SMOKE_FAULTS draw winner=draw reason=full_board moves=25 points=25 title=和棋');
-    console.log(`SMOKE_FAULTS screenshots=${faultShot} | ${drawShot}`);
+    console.log(`SMOKE_FAULTS perf updates=${perf.updates} spanMs=${Math.round(perf.last - perf.first)} maxCandidates=${perf.maxCandidates} longTasks=${perf.longTasks} longGameLoadMs=${longGameLoadMs}`);
+    console.log(`SMOKE_FAULTS screenshots=${faultShot} | ${drawShot} | ${longShot}`);
     console.log('SMOKE_FAULTS PASS');
   } catch (err) {
     failure = err;
@@ -269,6 +324,7 @@ async function main() {
     if (browser) { try { browser.kill(); } catch { /* ignore */ } await sleep(300); }
     try { await faultGateway?.close(); } catch { /* ignore */ }
     try { await drawGateway?.close(); } catch { /* ignore */ }
+    try { await perfGateway?.close(); } catch { /* ignore */ }
     if (profile) { try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* ignore */ } }
   }
   process.exit(failure ? 1 : 0);
