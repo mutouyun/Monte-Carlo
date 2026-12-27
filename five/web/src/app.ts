@@ -428,7 +428,7 @@ function searchDetailLines(
     if (typeof stats.nodes === 'number') lines.push(`节点：${formatInt(stats.nodes)}`);
     if (typeof stats.evaluations === 'number') lines.push(`评估：${formatInt(stats.evaluations)}`);
     if (typeof stats.seed_used === 'string' && stats.seed_used) lines.push(`种子：${stats.seed_used}`);
-    if (stats.engine_id) lines.push(`引擎：${engineDisplay(stats.engine_id)}${stats.engine_version ? ` v${stats.engine_version}` : ''}`);
+    if (stats.engine_id) lines.push(`引擎：${engineDisplay(stats.engine_id)}`);
     if (stats.fallback_used) lines.push(`回退：${fallbackReasonLabel(stats.fallback_reason)}`);
   }
   if (stopReason) lines.push(`停止原因：${stopReasonLabel(stopReason)}`);

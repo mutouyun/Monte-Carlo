@@ -758,7 +758,14 @@ async function main() {
     s = await snapshot(cdp);
     assert(s.phase === 'ai_thinking' && s.appSession === thinkSession && s.stateVersion === thinkVersion, 'theme switch during AI search keeps search/session/version');
     await closeSettings(cdp);
+    s = await waitFor(cdp, 'multi-thread search details streaming', (x) => x.phase === 'ai_thinking' && x.searchDetailsHidden === false
+      && x.searchDetailsText.includes('线程：') && x.searchDetailsText.includes('Q ') && x.searchStats.includes('模拟'), 3000);
+    assert(!s.searchStats.includes('线程') && !s.searchStats.includes('Q ') && !s.candidateText.includes('Q '), 'thinking standard view omits diagnostics while progress streams');
     const shotThinkingB = await writeShot(cdp, args.outDir, 'p3a-thinking-b-studio.png');
+    await evaluate(cdp, `document.querySelector('[data-testid="search-details"] summary')?.click()`);
+    s = await waitFor(cdp, 'thinking details opened', (x) => x.searchDetailsOpen === true);
+    assert(!/v\d+(?:\.\d+)+\s+v\d/.test(s.searchDetailsText), `search details do not duplicate the engine version (${s.searchDetailsText.slice(0, 120)})`);
+    const shotThinkingDetailsB = await writeShot(cdp, args.outDir, 'p3a-thinking-details-b-studio.png');
     await clickTestId(cdp, 'cancel-button');
     s = await waitFor(cdp, 'AI cancelled and paused', (x) => x.phase === 'ai_turn' && x.resumeHidden === false && x.title.includes('已取消') && x.moves === '1', 8000);
     assert(s.occupied.black === 1 && s.occupied.white === 0, 'cancel places no AI stone');
@@ -998,7 +1005,7 @@ async function main() {
     assert(!s.storageDump.includes(gateway.token) && !s.bodyText.includes(gateway.token) && !s.url.includes(gateway.token), 'token absent from storage/UI/URL at end');
     assert(!logs.join('\n').includes(gateway.token), 'gateway logs contain no bootstrap token');
     assert(!logs.join('\n').includes('five-token='), 'gateway logs contain no bootstrap URL');
-    const shots = [shotTurnA, shotSettingsA, shotSettingsB, shotTurnB, shotTurnC, shotThinkingB, shotReviewB, shotHintB, shotWinA, shotWinB, shotWinC, shotReviewWin, shotWhiteWin, ...compactShots, errorShot];
+    const shots = [shotTurnA, shotSettingsA, shotSettingsB, shotTurnB, shotTurnC, shotThinkingB, shotThinkingDetailsB, shotReviewB, shotHintB, shotWinA, shotWinB, shotWinC, shotReviewWin, shotWhiteWin, ...compactShots, errorShot];
     if (shotDisconnected) shots.push(shotDisconnected);
     console.log(`SMOKE chrome=${chromePath}`);
     console.log(`SMOKE gateway=${gateway.origin}/ (bound=${gateway.host}, ephemeral port)`);
