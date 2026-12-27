@@ -68,7 +68,7 @@ npm run local
 | `npm run build` | typecheck + `vite build` → `dist/`（index/html、JS/CSS、theme-boot.js） |
 | `npm run sync:protocol` / `check:protocol` | 从 `five/protocol/schema/v1/protocol.schema.json` 生成 TS 类型/内嵌运行时 schema，或只校验不写入 |
 | `npm run sync:themes` / `check:themes` | 从 `five/docs/design/themes` 复制三套 Theme JSON/schema 到 `src/theme/themes/`，生成 `themes.generated.ts`、`theme-css.generated.ts`、`public/theme-boot.js`；`check` 只校验（若未跟踪的 `docs/design` 源不存在，`check:themes` 会以已提交副本做内部一致性校验，便于干净克隆/CI；`sync` 仍需设计源） |
-| `npm test` | Node 内置测试：协议/fixtures + 主题 + 网关安全/生命周期（15 项） |
+| `npm test` | Node 内置测试：协议/fixtures + 主题 + 网关安全/生命周期（17 项） |
 | `npm run test:gateway` | 网关 HTTP/WS 安全、Origin/token/cookie、真实 `five_server` hello/new_game、崩溃/回收 |
 | `npm run smoke` | `presmoke` 构建后，用已有 Chrome headless + CDP 跑通完整浏览器链路、切换 A/B/C、重载 cookie 重连、检查错误态三皮肤按钮可读性/顶栏文案/品牌标记并截图（`--out-dir` 可选） |
 
