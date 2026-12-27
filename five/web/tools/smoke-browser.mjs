@@ -679,6 +679,46 @@ async function main() {
     assert(s.hash === '' && s.url === `${gateway.origin}/`, 'reload URL is clean (cookie reconnect, no token in URL)');
     assert(s.moves === '0' && s.phase === 'human_turn', 'reload starts a fresh default game');
     assert(s.titleDoc === 'five · 五子棋', 'reload title fixed');
+    // default medium uses threads=2: real multi-thread search must stream progress, not only the final snapshot
+    await openSettings(cdp);
+    await pickThemeInOpenSettings(cdp, 'a-ink');
+    await closeSettings(cdp);
+    await waitFor(cdp, 'theme A default game', (x) => x.theme === 'a-ink' && x.moves === '0' && x.phase === 'human_turn' && !x.settingsOpen);
+    await evaluate(cdp, `(() => {
+      const card = document.querySelector('[data-testid="search-card"]');
+      const statsEl = document.querySelector('[data-testid="search-stats"]');
+      const candEl = document.querySelector('[data-testid="candidate-list"]');
+      const detailEl = document.querySelector('[data-testid="search-details-body"]');
+      const progress = { hasStats: 0, sims: [], candidatesSeen: 0, threadsTwoSeen: false, qSeen: false };
+      window.__fiveSmokeProgress = progress;
+      const record = () => {
+        if (!card || card.hidden) return;
+        const stats = statsEl ? statsEl.innerText : '';
+        const details = detailEl ? detailEl.textContent || '' : '';
+        if (/模拟/.test(stats)) {
+          progress.hasStats += 1;
+          if (!progress.sims.includes(stats)) progress.sims.push(stats);
+        }
+        const count = candEl ? candEl.querySelectorAll('li').length : 0;
+        if (count > progress.candidatesSeen) progress.candidatesSeen = count;
+        if (details.includes('线程：2')) progress.threadsTwoSeen = true;
+        if (details.includes('Q ')) progress.qSeen = true;
+      };
+      window.__fiveSmokeObs = new MutationObserver(record);
+      window.__fiveSmokeObs.observe(statsEl, { childList: true, subtree: true, characterData: true });
+      window.__fiveSmokeObs.observe(candEl, { childList: true, subtree: true });
+      window.__fiveSmokeObs.observe(detailEl, { childList: true, subtree: true, characterData: true });
+      record();
+      const point = document.querySelector('.board-point[data-x="7"][data-y="7"]');
+      if (point) point.click();
+      return true;
+    })()`);
+    s = await waitFor(cdp, 'default medium AI moved', (x) => x.phase === 'human_turn' && x.moves === '2' && x.occupied.black === 1 && x.occupied.white === 1, 8000);
+    const mediumProgress = await evaluate(cdp, `(() => { window.__fiveSmokeObs && window.__fiveSmokeObs.disconnect(); const p = window.__fiveSmokeProgress || {}; return { hasStats: p.hasStats || 0, uniqueStats: (p.sims || []).length, candidatesSeen: p.candidatesSeen || 0, threadsTwoSeen: !!p.threadsTwoSeen, qSeen: !!p.qSeen }; })()`);
+    assert(mediumProgress.uniqueStats >= 2 && mediumProgress.candidatesSeen > 0 && mediumProgress.threadsTwoSeen && mediumProgress.qSeen,
+      `default medium threads=2 streams thinking updates (${JSON.stringify(mediumProgress)})`);
+    await clickTestId(cdp, 'undo-button');
+    await waitFor(cdp, 'undo default medium', (x) => x.phase === 'human_turn' && x.moves === '0' && x.occupied.black === 0 && x.occupied.white === 0);
     // switch back to A and configure a hard AI (so cancel/thinking flows have time)
     await openSettings(cdp);
     await pickThemeInOpenSettings(cdp, 'a-ink');
@@ -925,6 +965,7 @@ async function main() {
     console.log(`SMOKE gateway=${gateway.origin}/ (bound=${gateway.host}, ephemeral port)`);
     console.log(`SMOKE initial theme=${initial.theme} status=${initial.appState}/${initial.phase} title=${initial.title} moves=${initial.moves} seed=${initial.appSession} v=${initial.stateVersion} points=${initial.points}`);
     console.log(`SMOKE themes A=${shotTurnA ? 'ok' : 'fail'} B=${shotTurnB ? 'ok' : 'fail'} C=${shotTurnC ? 'ok' : 'fail'} titleFixed=${initial.titleDoc === 'five · 五子棋'}`);
+    console.log(`SMOKE m1 progressUpdates=${mediumProgress.uniqueStats} candidatesSeen=${mediumProgress.candidatesSeen} threads=2`);
     console.log('SMOKE gameplay keyboardMove=true mouseMove=true aiThinkingCancelResume=true undo=true');
     console.log(`SMOKE hint review gameOver=true reviewMoves=9 previousGame=${reviewPreviousSucceeded ? 'ok' : 'fail'}`);
     console.log(`SMOKE sidecarKill=${killed.length > 0 ? 'ok' : 'skipped'} reconnect=${process.platform === 'win32' ? 'ok' : 'skipped'}`);
