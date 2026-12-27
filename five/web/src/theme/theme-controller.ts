@@ -68,5 +68,7 @@ export class ThemeController {
     this.root.setAttribute('data-theme', theme.theme_id);
     this.root.setAttribute('data-scheme', theme.preferred_scheme);
     this.root.style.colorScheme = theme.preferred_scheme;
+    const pattern = (theme.tokens.background as Record<string, unknown>).pattern;
+    this.root.setAttribute('data-pattern', typeof pattern === 'string' && pattern.length > 0 ? pattern : 'none');
   }
 }

@@ -32,6 +32,41 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Theme-driven procedural background textures (Theme Contract §4.8). The
+   colours/opacity come from the same token table; no remote or raster assets. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-repeat: repeat;
+  background-position: 0 0;
+}
+
+html[data-pattern="paper-grain"] body::before {
+  opacity: calc(var(--five-bg-opacity) * 0.42);
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 5px, var(--five-color-border-subtle) 5px 6px),
+    repeating-linear-gradient(90deg, transparent 0 7px, var(--five-color-border-subtle) 7px 8px),
+    radial-gradient(circle at 22% 18%, var(--five-color-bg-app-glow-top), transparent 46%);
+  background-size: auto, auto, 100% 100%;
+}
+
+html[data-pattern="dot-grid"] body::before {
+  opacity: var(--five-bg-opacity);
+  background-image: radial-gradient(circle at center, var(--five-color-border-strong) 0 1px, transparent 1.5px);
+  background-size: var(--five-space-scale-6) var(--five-space-scale-6);
+}
+
+html[data-pattern="blueprint-grid"] body::before {
+  opacity: var(--five-bg-opacity);
+  background-image:
+    linear-gradient(to right, var(--five-color-border-subtle) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--five-color-border-subtle) 1px, transparent 1px);
+  background-size: var(--five-space-scale-7) var(--five-space-scale-7);
+}
+
 ::selection {
   background: var(--five-color-selection);
 }
@@ -50,6 +85,8 @@ button {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  position: relative;
+  z-index: 1;
 }
 
 .topbar {

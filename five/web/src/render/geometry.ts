@@ -16,9 +16,26 @@ export interface BoardGeometry {
   stars: ReadonlyArray<{ x: number; y: number }>;
 }
 
-function starIndices(n: number): number[] {
-  if (n >= 13) return [3, Math.floor((n - 1) / 2), n - 4];
-  if (n >= 9) return [2, Math.floor((n - 1) / 2), n - 3];
+function starPoints(n: number): Array<{ x: number; y: number }> {
+  const mid = Math.floor((n - 1) / 2);
+  if (n >= 19) {
+    const lo = 3;
+    const hi = n - 4;
+    return [
+      { x: lo, y: lo }, { x: mid, y: lo }, { x: hi, y: lo },
+      { x: lo, y: mid }, { x: mid, y: mid }, { x: hi, y: mid },
+      { x: lo, y: hi }, { x: mid, y: hi }, { x: hi, y: hi },
+    ];
+  }
+  if (n >= 9) {
+    const lo = n >= 13 ? 3 : 2;
+    const hi = n - 1 - lo;
+    return [
+      { x: lo, y: lo }, { x: hi, y: lo },
+      { x: mid, y: mid },
+      { x: lo, y: hi }, { x: hi, y: hi },
+    ];
+  }
   return [];
 }
 
@@ -28,11 +45,6 @@ export function computeGeometry(canvasSize: number, boardSize: number, marginRat
   const ratio = Math.min(0.2, Math.max(0, Number.isFinite(marginRatio) ? marginRatio : 0.08));
   const margin = size * ratio;
   const spacing = (size - margin * 2) / (n - 1);
-  const indices = [...new Set(starIndices(n))];
-  const stars: Array<{ x: number; y: number }> = [];
-  for (const y of indices) {
-    for (const x of indices) stars.push({ x, y });
-  }
   return {
     canvasSize: size,
     boardSize: n,
@@ -41,6 +53,6 @@ export function computeGeometry(canvasSize: number, boardSize: number, marginRat
     point(x: number, y: number) {
       return { x: margin + x * spacing, y: margin + y * spacing };
     },
-    stars,
+    stars: starPoints(n),
   };
 }

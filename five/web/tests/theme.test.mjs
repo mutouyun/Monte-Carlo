@@ -11,6 +11,7 @@ import { ThemeRegistry } from '../src/theme/theme-registry.ts';
 import { ThemeController } from '../src/theme/theme-controller.ts';
 import { themeToCanvasTheme } from '../src/theme/canvas-theme.ts';
 import { DEFAULT_BRAND_GLYPH, resolveBrandGlyph } from '../src/theme/brand-mark.ts';
+import { resolveComponentFontFamily, resolveRoleFamily } from '../src/theme/font-role.ts';
 import {
   THEME_STORAGE_KEY,
   readStoredThemeId,
@@ -129,6 +130,8 @@ test('CanvasTheme adapter carries the same board tokens, including C edgeLight a
     assert.equal(canvasTheme.board, theme.tokens.board);
     assert.equal(canvasTheme.font, theme.tokens.font);
     assert.equal(canvasTheme.focus, theme.tokens.focus);
+    assert.equal(canvasTheme.surfaceRaised, theme.tokens.color.surface.raised);
+    assert.equal(canvasTheme.motion, theme.tokens.motion);
     assert.ok(canvasTheme.board.stones.white.stroke.length > 0);
   }
   assert.equal(themeToCanvasTheme(THEMES[0]).board.stones.black.edgeLight, null);
@@ -197,6 +200,7 @@ test('ThemeController switches skins without changing document.title or other co
     assert.equal(fakeDocument.title, 'five · 五子棋');
     assert.equal(attrs.get('data-theme'), 'b-studio');
     assert.equal(attrs.get('data-scheme'), 'light');
+    assert.equal(attrs.get('data-pattern'), 'dot-grid');
     assert.equal(storage.getItem('five.theme_id'), 'b-studio');
     assert.ok(props.has('--five-color-accent-primary'));
 
@@ -204,6 +208,7 @@ test('ThemeController switches skins without changing document.title or other co
     assert.equal(fakeDocument.title, 'five · 五子棋');
     assert.equal(attrs.get('data-theme'), 'c-instrument');
     assert.equal(attrs.get('data-scheme'), 'dark');
+    assert.equal(attrs.get('data-pattern'), 'blueprint-grid');
     assert.equal(root.style.colorScheme, 'dark');
     assert.equal(fakeDocument.title, 'five · 五子棋');
   } finally {
@@ -235,12 +240,29 @@ test('brand mark glyph comes from theme components.brandMark.glyph with 五 fall
   assert.equal(resolveBrandGlyph(withGlyph('FIVE')), 'FIVE');
 });
 
+test('theme font roles map serif/display/ui/mono to the declared token families', () => {
+  const a = THEMES[0];
+  const b = THEMES[1];
+  const c = THEMES[2];
+  assert.equal(resolveComponentFontFamily(a, 'brandMark'), a.tokens.font.families.display);
+  assert.equal(resolveComponentFontFamily(b, 'brandMark'), b.tokens.font.families.ui);
+  assert.equal(resolveComponentFontFamily(c, 'brandMark'), c.tokens.font.families.mono);
+  assert.equal(resolveComponentFontFamily(a, 'status', 'titleFontRole'), a.tokens.font.families.display);
+  assert.equal(resolveComponentFontFamily(b, 'status', 'titleFontRole'), b.tokens.font.families.ui);
+  assert.equal(resolveComponentFontFamily(c, 'status', 'titleFontRole'), c.tokens.font.families.ui);
+  assert.equal(resolveRoleFamily(a, 'serif'), a.tokens.font.families.display);
+  assert.equal(resolveRoleFamily(a, 'display'), a.tokens.font.families.display);
+  assert.equal(resolveRoleFamily(a, 'unknown-role'), a.tokens.font.families.ui);
+  assert.equal(resolveRoleFamily(a, undefined), a.tokens.font.families.ui);
+});
+
 test('pre-paint theme-boot.js is generated with the contract key/default and carries no token or remote URLs', () => {
   const boot = readFileSync(`${webRoot}public/theme-boot.js`, 'utf8');
   assert.match(boot, /five\.theme_id/);
   assert.match(boot, /DEFAULT_THEME_ID = "a-ink"/);
   assert.match(boot, /data-theme/);
   assert.match(boot, /data-scheme/);
+  assert.match(boot, /data-pattern/);
   assert.match(boot, /--five-color-accent-primary/);
   assert.equal(boot.includes('five-token'), false);
   assert.equal(/https?:\/\//.test(boot), false);

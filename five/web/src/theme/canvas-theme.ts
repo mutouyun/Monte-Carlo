@@ -3,6 +3,16 @@
 
 import type { CanvasThemeV1, ThemeV1 } from './contract.ts';
 
+function surfaceRaisedFor(theme: ThemeV1): string {
+  const color = theme.tokens.color as Record<string, unknown>;
+  const surface = color.surface;
+  if (surface && typeof surface === 'object') {
+    const raised = (surface as Record<string, unknown>).raised;
+    if (typeof raised === 'string' && raised.length > 0) return raised;
+  }
+  throw new Error(`theme ${theme.theme_id} is missing tokens.color.surface.raised`);
+}
+
 export function themeToCanvasTheme(theme: ThemeV1): CanvasThemeV1 {
   return {
     themeId: theme.theme_id,
@@ -12,5 +22,7 @@ export function themeToCanvasTheme(theme: ThemeV1): CanvasThemeV1 {
     font: theme.tokens.font,
     focus: theme.tokens.focus,
     board: theme.tokens.board,
+    surfaceRaised: surfaceRaisedFor(theme),
+    motion: theme.tokens.motion,
   };
 }

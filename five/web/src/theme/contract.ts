@@ -132,4 +132,7 @@ export interface CanvasThemeV1 {
   font: ThemeFontTokens;
   focus: ThemeFocusTokens;
   board: ThemeBoardTokens;
+  /** tokens.color.surface.raised — used as the win-line/win-ring HALO colour. */
+  surfaceRaised: string;
+  motion: ThemeV1['tokens']['motion'];
 }

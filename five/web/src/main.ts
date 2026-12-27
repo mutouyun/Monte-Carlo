@@ -14,8 +14,10 @@ import { ThemeRegistry } from './theme/theme-registry.ts';
 import { ThemeController } from './theme/theme-controller.ts';
 import { themeToCanvasTheme } from './theme/canvas-theme.ts';
 import { resolveBrandGlyph } from './theme/brand-mark.ts';
+import { resolveComponentFontFamily } from './theme/font-role.ts';
 import type { ThemeV1 } from './theme/contract.ts';
 import { BoardRenderer } from './render/board-renderer.ts';
+import { baseViewFromState } from './render/board-model.ts';
 
 const CLIENT_INFO = { name: 'five-web', version: '0.3.0-m0m2' };
 
@@ -38,6 +40,7 @@ const boardFrame = getEl<HTMLElement>('board-frame');
 const boardCanvas = getEl<HTMLCanvasElement>('board');
 const serverInfo = getEl<HTMLElement>('server-info');
 const brandMark = getEl<HTMLElement>('brand-mark');
+const brandWord = getEl<HTMLElement>('brand-word');
 const themeSwitcher = getEl<HTMLDivElement>('theme-switcher');
 const currentThemeLabel = getEl<HTMLElement>('current-theme');
 const ruleInfo = getEl<HTMLElement>('rule-info');
@@ -90,6 +93,9 @@ for (const summary of themeRegistry.list()) {
 function syncThemeUi(theme: ThemeV1): void {
   currentThemeLabel.textContent = `${theme.name} · v${theme.version}`;
   brandMark.textContent = resolveBrandGlyph(theme);
+  brandMark.style.fontFamily = resolveComponentFontFamily(theme, 'brandMark');
+  brandWord.style.fontFamily = resolveComponentFontFamily(theme, 'brandWord');
+  statusTitle.style.fontFamily = resolveComponentFontFamily(theme, 'status', 'titleFontRole');
   app.dataset.theme = theme.theme_id;
   for (const [themeId, button] of themeButtons) {
     button.setAttribute('aria-checked', themeId === theme.theme_id ? 'true' : 'false');
@@ -157,7 +163,7 @@ function renderHello(hello: HelloResponseData): void {
 }
 
 function renderGameState(state: StateSnapshot): void {
-  boardRenderer.setState(state);
+  boardRenderer.setView(baseViewFromState(state), { animate: true });
   ruleInfo.textContent = `${state.rule_id} v${state.rule_version}`;
   geometryInfo.textContent = `${state.geometry.size} × ${state.geometry.size} · 连 ${state.geometry.win_length}`;
   moveCount.textContent = String(state.move_count);

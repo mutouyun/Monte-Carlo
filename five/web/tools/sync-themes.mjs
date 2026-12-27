@@ -225,7 +225,14 @@ const cssTs = [
 ].join('\n');
 
 const bootThemes = {};
-for (const e of entries) bootThemes[e.themeId] = { scheme: e.preferredScheme, vars: cssMaps[e.themeId] };
+for (const e of entries) {
+  const pattern = themes.find((t) => t.theme_id === e.themeId)?.tokens?.background?.pattern;
+  bootThemes[e.themeId] = {
+    scheme: e.preferredScheme,
+    pattern: typeof pattern === 'string' && pattern.length > 0 ? pattern : 'none',
+    vars: cssMaps[e.themeId],
+  };
+}
 const bootJs = [
   '// AUTO-GENERATED — do not edit by hand.',
   '// Pre-paint theme bootstrap: reads localStorage["five.theme_id"], applies CSS variables and',
@@ -243,6 +250,7 @@ const bootJs = [
   '  var root = document.documentElement;',
   "  root.setAttribute('data-theme', id);",
   "  root.setAttribute('data-scheme', selected.scheme);",
+  "  root.setAttribute('data-pattern', selected.pattern || 'none');",
   '  root.style.colorScheme = selected.scheme;',
   '  var vars = selected.vars;',
   '  for (var key in vars) {',
