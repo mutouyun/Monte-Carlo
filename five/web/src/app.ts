@@ -101,11 +101,13 @@ const geometryInfo = getEl<HTMLElement>('geometry-info');
 const moveCount = getEl<HTMLElement>('move-count');
 const playersInfo = getEl<HTMLElement>('players-info');
 const engineInfo = getEl<HTMLElement>('engine-info');
+const modelInfo = getEl<HTMLElement>('model-info');
 const sessionInfo = getEl<HTMLElement>('session-info');
 const newGameButton = getEl<HTMLButtonElement>('new-game-button');
 const undoButton = getEl<HTMLButtonElement>('undo-button');
 const hintButton = getEl<HTMLButtonElement>('hint-button');
 const lastAiNote = getEl<HTMLElement>('last-ai');
+const forbiddenInfo = getEl<HTMLElement>('forbidden-info');
 const hintUnavailable = getEl<HTMLElement>('hint-unavailable');
 const noticeCard = getEl<HTMLElement>('notice');
 const noticeText = getEl<HTMLElement>('notice-text');
@@ -266,6 +268,8 @@ let hintThinking: ThinkingPayload | null = null;
 let hintResult: SearchFinishedPayload | null = null;
 let hintError: string | null = null;
 let hintCancelPending = false;
+let aiClockStartedAt: number | null = null;
+let aiClockTimer: number | null = null;
 let currentRecord: GameRecord | null = null;
 let reviewRecord: GameRecord | null = null;
 let reviewShowingPrevious = false;
@@ -680,7 +684,16 @@ function renderDetails(state: StateSnapshot): void {
   const engineName = engineDisplay(engineId);
   const difficultyText = aiPlayer ? difficultyLabel(aiPlayer.difficulty ?? difficultyInfo?.difficulty_id, difficultyInfo) : '双人';
   engineInfo.textContent = `${engineName} · ${difficultyText}`;
+  const models = hello?.models ?? [];
+  modelInfo.textContent = models.length === 0
+    ? '—'
+    : models.map((m) => `${m.model_id}${m.available ? '（可用）' : `（不可用：${m.unavailable_reason ?? '原因未知'}）`}`).join(' · ');
   sessionInfo.textContent = `${state.session} · v${state.state_version}`;
+  const forbidden = state.forbidden_points ?? [];
+  forbiddenInfo.hidden = forbidden.length === 0;
+  forbiddenInfo.textContent = forbidden.length === 0
+    ? ''
+    : `禁手点：${forbidden.slice(0, 6).map((p) => `${coordLabel(p)}（${p.reason_text || p.reason_code}）`).join('、')}${forbidden.length > 6 ? ` 等 ${forbidden.length} 个` : ''}`;
   app.dataset.session = state.session;
   app.dataset.stateVersion = String(state.state_version);
   app.dataset.moveCount = String(state.move_count);
@@ -721,8 +734,28 @@ function clearAiForNewTurn(): void {
   cancelPending = false;
 }
 
+function stopAiClock(): void {
+  if (aiClockTimer !== null) window.clearInterval(aiClockTimer);
+  aiClockTimer = null;
+  aiClockStartedAt = null;
+}
+
+function startAiClock(): void {
+  if (aiClockTimer !== null) return;
+  aiClockStartedAt = performance.now();
+  aiClockTimer = window.setInterval(() => {
+    if (aiClockStartedAt === null || !lastState || lastState.phase !== 'ai_thinking') {
+      stopAiClock();
+      return;
+    }
+    if (searchCard.hidden || aiThinking || cancelPending) return;
+    searchTimer.textContent = formatMs(performance.now() - aiClockStartedAt);
+  }, 100);
+}
+
 function onStateEvent(state: StateSnapshot): void {
   resetHint();
+  if (!noticeCard.hidden && noticeCard.dataset.kind === 'info') clearNotice();
   const previousSession = previousState?.session;
   previousState = lastState;
   lastState = state;
@@ -740,10 +773,13 @@ function onStateEvent(state: StateSnapshot): void {
     if (state.active_request_id) aiRequestId = state.active_request_id;
     if (aiThinking && state.active_request_id && aiThinking.request_id !== state.active_request_id) aiThinking = null;
     cancelPending = false;
+    startAiClock();
   } else if (state.phase === 'ai_turn') {
     aiThinking = null;
     cancelPending = false;
+    stopAiClock();
   }
+  if (state.phase !== 'ai_thinking') stopAiClock();
   if (appPhase === 'error' || disconnected) return;
   renderDetails(state);
   renderBoardView(true);
@@ -834,7 +870,11 @@ function renderSearchCard(): void {
   if (state.phase === 'ai_thinking') title = cancelPending ? '正在取消思考…' : 'AI 正在思考';
   else if (showPaused) title = aiPausedReason === 'cancelled' ? 'AI 思考已取消' : 'AI 暂时无法完成思考';
   searchTitle.textContent = title;
-  searchTimer.textContent = thinking ? formatMs(thinking.elapsed_ms ?? thinking.stats?.elapsed_ms) : '';
+  searchTimer.textContent = cancelPending
+    ? ''
+    : thinking
+      ? formatMs(thinking.elapsed_ms ?? thinking.stats?.elapsed_ms)
+      : (state.phase === 'ai_thinking' && aiClockStartedAt !== null ? formatMs(performance.now() - aiClockStartedAt) : '');
   const engineId = thinking?.stats.engine_id ?? hello?.default_game?.search?.engine_id ?? hello?.engines[0]?.engine_id;
   const engine = engineDisplay(engineId);
   let sub = `第 ${state.move_count + 1} 手 · ${sideName(state.side_to_move)} · ${engine}`;
@@ -1836,6 +1876,7 @@ client.onEvent('closed', () => {
   aiRequestPending = false;
   cancelPending = false;
   aiThinking = null;
+  stopAiClock();
   if (settingsDialog.open) settingsDialog.close();
   if (reviewDialog.open) reviewDialog.close();
   if (confirmDialog.open) finishConfirm(false);
