@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="a-ink" data-scheme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>five · 五子棋</title>
+    <!-- External, same-origin pre-paint bootstrap: reads localStorage["five.theme_id"] and applies
+         theme CSS variables before the body renders. CSP allows script-src 'self'. -->
+    <script src="/theme-boot.js"></script>
+  </head>
+  <body>
+    <div id="app" class="app" data-testid="app" data-app-state="connecting">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">五</span>
+          <span class="brand-text">
+            <span class="brand-word">five</span>
+            <span class="brand-tag">五子棋 · 本地对弈</span>
+          </span>
+        </div>
+        <div class="topbar-meta">
+          <span class="engine-pill" data-testid="server-info">正在连接…</span>
+          <span class="version-pill">M0–M2</span>
+        </div>
+      </header>
+
+      <main class="app-main">
+        <section class="board-column" aria-label="棋盘区域">
+          <div class="board-stage">
+            <div class="board-placeholder" data-testid="board-placeholder">
+              <div class="placeholder-spinner" aria-hidden="true"></div>
+              <p class="placeholder-text" data-testid="placeholder-text">正在连接本机引擎…</p>
+              <button class="btn btn-secondary" type="button" data-testid="reload-button" hidden>重新加载</button>
+            </div>
+            <div class="board-frame" data-testid="board-frame" hidden>
+              <div class="board-canvas-wrap">
+                <canvas id="board-canvas" data-testid="board" role="img" aria-label="五子棋棋盘，等待对局状态"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="sidebar" aria-label="对局信息与外观">
+          <section class="card status-card" data-testid="status" data-state="connecting" aria-live="polite">
+            <div class="eyebrow">对局状态</div>
+            <h1 class="status-title" data-testid="status-title">正在连接本机引擎…</h1>
+            <p class="status-sub" data-testid="status-sub">请从本地启动器打开界面。</p>
+            <div class="status-meta">
+              <span class="badge" data-testid="status-badge">连接中</span>
+              <span class="status-hint" data-testid="status-hint"></span>
+            </div>
+          </section>
+
+          <section class="card" data-testid="appearance-card">
+            <div class="eyebrow">外观</div>
+            <div class="card-heading-row">
+              <h2 class="card-title">皮肤</h2>
+              <span class="current-theme" data-testid="current-theme"></span>
+            </div>
+            <div class="skin-options" role="radiogroup" aria-label="皮肤" data-testid="theme-switcher"></div>
+            <p class="card-note">换肤只改视觉，不改对局、交互或协议。</p>
+          </section>
+
+          <section class="card details-card" data-testid="details-card">
+            <div class="eyebrow">对局信息</div>
+            <dl class="detail-list">
+              <div class="detail-row"><dt>规则</dt><dd data-testid="rule-info">—</dd></div>
+              <div class="detail-row"><dt>棋盘</dt><dd data-testid="geometry-info">—</dd></div>
+              <div class="detail-row"><dt>手数</dt><dd data-testid="move-count">—</dd></div>
+              <div class="detail-row"><dt>执子</dt><dd data-testid="players-info">—</dd></div>
+              <div class="detail-row"><dt>引擎</dt><dd data-testid="engine-info">—</dd></div>
+              <div class="detail-row"><dt>会话</dt><dd data-testid="session-info">—</dd></div>
+            </dl>
+            <p class="card-note">所有信息来自协议 hello / state；当前为 M0–M2 棋盘壳预览。</p>
+          </section>
+        </aside>
+      </main>
+
+      <noscript>
+        <div class="noscript-note">需要启用 JavaScript 才能连接本机引擎。</div>
+      </noscript>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+# Keep LF in the working tree so generated hashes (theme copies, protocol types) are stable
+# across Windows checkouts with core.autocrlf enabled.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary

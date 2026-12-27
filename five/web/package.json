@@ -1,0 +1,34 @@
+{
+  "name": "five-web",
+  "version": "0.3.0-m0m2",
+  "private": true,
+  "type": "module",
+  "description": "five P3a web client (M0-M2 foundation): local gateway, protocol v1 client, theme loader, Canvas 2D board shell",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "sync:protocol": "node tools/sync-protocol.mjs",
+    "check:protocol": "node tools/sync-protocol.mjs --check",
+    "sync:themes": "node tools/sync-themes.mjs",
+    "check:themes": "node tools/sync-themes.mjs --check",
+    "test": "node --test tests/protocol.test.mjs tests/theme.test.mjs tests/gateway.test.mjs",
+    "test:protocol": "node --test tests/protocol.test.mjs",
+    "test:theme": "node --test tests/theme.test.mjs",
+    "test:gateway": "node --test tests/gateway.test.mjs",
+    "prelocal": "npm run build",
+    "local": "node gateway/local-gateway.mjs",
+    "presmoke": "npm run build",
+    "smoke": "node tools/smoke-browser.mjs"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

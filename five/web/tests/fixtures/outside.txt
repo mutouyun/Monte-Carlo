@@ -1,0 +1,1 @@
+TRAVERSAL_SECRET_MARKER must never be served by the static gateway

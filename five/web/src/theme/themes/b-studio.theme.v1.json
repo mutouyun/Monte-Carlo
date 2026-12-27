@@ -1,0 +1,325 @@
+{
+  "$schema": "./theme.v1.schema.json",
+  "contract": "five.theme/v1",
+  "schema_version": 1,
+  "theme_id": "b-studio",
+  "version": "1.0.2",
+  "name": "澄明 Studio",
+  "name_en": "Clarity Studio",
+  "preferred_scheme": "light",
+  "status": "builtin",
+  "tags": ["minimal", "white", "cobalt", "tool"],
+  "description": "白色工作室 + 冷灰 + 钴蓝单一强调色；紧凑数据面板与点阵工作台纹理，浅色工具感。",
+  "tokens": {
+    "color": {
+      "bg": {
+        "app": {
+          "base": "#F4F5F7",
+          "glowTop": "#FFFFFF",
+          "glowBottom": "#EDF0F4",
+          "gradientStart": "#F6F7F9",
+          "gradientEnd": "#EDF0F4"
+        },
+        "titlebar": "rgba(255, 255, 255, 0.94)"
+      },
+      "surface": {
+        "panel": "#FFFFFF",
+        "panelTop": "#FFFFFF",
+        "panelBottom": "#FFFFFF",
+        "raised": "#F7F8FA",
+        "input": "#FFFFFF",
+        "scrim": "rgba(17, 24, 39, 0.32)"
+      },
+      "text": {
+        "primary": "#14171C",
+        "secondary": "#667080",
+        "muted": "#98A1AE",
+        "onAccent": "#FFFFFF"
+      },
+      "border": {
+        "subtle": "#E5E8EE",
+        "strong": "#DDE2EA",
+        "dashed": "#DCE1E9"
+      },
+      "accent": {
+        "primary": "#2F5BFF",
+        "hover": "#2447D8",
+        "soft": "rgba(47, 91, 255, 0.08)",
+        "border": "rgba(47, 91, 255, 0.24)"
+      },
+      "state": {
+        "ok": "#0E9F6E",
+        "okSoft": "rgba(14, 159, 110, 0.10)",
+        "warning": "#C27803",
+        "warningSoft": "rgba(194, 120, 3, 0.09)",
+        "warningBorder": "#F1D9AE",
+        "warningText": "#7A4E05",
+        "danger": "#D14343",
+        "info": "#5B6B82",
+        "infoSoft": "rgba(91, 107, 130, 0.08)"
+      },
+      "rowCurrent": "rgba(47, 91, 255, 0.07)",
+      "selection": "rgba(47, 91, 255, 0.14)"
+    },
+    "font": {
+      "families": {
+        "display": "\"Noto Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif",
+        "ui": "\"Noto Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif",
+        "mono": "\"JetBrains Mono\", \"Cascadia Mono\", Consolas, \"Courier New\", monospace"
+      },
+      "scale": {
+        "display": { "sizePx": 27, "lineHeight": 1.2, "weight": 800, "family": "display", "letterSpacing": "-0.015em" },
+        "title": { "sizePx": 22, "lineHeight": 1.27, "weight": 800, "family": "display", "letterSpacing": "-0.01em" },
+        "heading": { "sizePx": 16, "lineHeight": 1.5, "weight": 700, "family": "ui", "letterSpacing": "0" },
+        "body": { "sizePx": 13, "lineHeight": 1.65, "weight": 400, "family": "ui", "letterSpacing": "0" },
+        "small": { "sizePx": 12, "lineHeight": 1.6, "weight": 400, "family": "ui", "letterSpacing": "0" },
+        "micro": { "sizePx": 10.5, "lineHeight": 1.5, "weight": 600, "family": "mono", "letterSpacing": "0.10em" },
+        "data": { "sizePx": 15, "lineHeight": 1.25, "weight": 700, "family": "mono", "letterSpacing": "-0.04em" },
+        "dataSmall": { "sizePx": 10.5, "lineHeight": 1.45, "weight": 500, "family": "mono", "letterSpacing": "0" }
+      },
+      "numericVariant": "tabular-nums"
+    },
+    "spacing": {
+      "unit": 4,
+      "scale": [0, 4, 8, 12, 16, 20, 24, 32, 40, 48],
+      "titlebarHeight": 56,
+      "workspaceGap": 22,
+      "workspaceGapCompact": 18,
+      "sidebarWidth": 364,
+      "sidebarWidthCompact": 330,
+      "workspacePadding": { "top": 20, "right": 24, "bottom": 18, "left": 24 },
+      "cardPaddingX": 18,
+      "cardPaddingY": 14,
+      "sidebarGap": 0,
+      "controlHeight": { "sm": 30, "md": 34, "lg": 40 }
+    },
+    "radius": {
+      "xs": 4,
+      "sm": 6,
+      "md": 9,
+      "lg": 12,
+      "xl": 16,
+      "boardFrame": 16,
+      "boardCanvas": 9,
+      "pill": 999
+    },
+    "shadow": {
+      "flat": "none",
+      "raised": "0 20px 44px -34px rgba(16,24,40,0.35)",
+      "overlay": "0 32px 70px -24px rgba(16,24,40,0.42)",
+      "board": "0 26px 48px -30px rgba(16,24,40,0.32), 0 2px 6px rgba(16,24,40,0.05)"
+    },
+    "motion": {
+      "durationMs": { "instant": 80, "fast": 160, "base": 220, "emphasis": 420, "thinkingPulse": 1400 },
+      "easing": { "standard": [0.2, 0.7, 0.2, 1], "decelerate": [0.16, 1, 0.3, 1] },
+      "reducedMotion": "collapse"
+    },
+    "focus": {
+      "ringColor": "#2F5BFF",
+      "haloColor": "#FFFFFF",
+      "widthPx": 2,
+      "offsetPx": 2,
+      "style": "solid"
+    },
+    "background": {
+      "pattern": "dot-grid",
+      "patternToken": "radial-dots",
+      "opacity": 0.55,
+      "asset": null,
+      "fallback": "plain cool-grey linear gradient"
+    },
+    "board": {
+      "margin": 0.08,
+      "material": "birch-wood",
+      "texture": {
+        "type": "birch",
+        "generator": "birch-grain-v1",
+        "seed": 20261227,
+        "asset": null,
+        "fallback": "light radial wood gradient only"
+      },
+      "wood": {
+        "base": "#EDE2CE",
+        "highlight": "#F7F0E3",
+        "shadow": "#E4D4B9",
+        "lightAt": [0.28, 0.16],
+        "grainDark": "rgba(126, 98, 60, 0.06)",
+        "grainLight": "rgba(255, 255, 255, 0.20)",
+        "vignette": "rgba(90, 68, 36, 0.10)"
+      },
+      "frame": {
+        "background": "#FFFFFF",
+        "borderColor": "#E3E6EC",
+        "inlayColor": "transparent",
+        "paddingPx": 9,
+        "radiusPx": 16,
+        "canvasRadiusPx": 9,
+        "shadow": "0 26px 48px -30px rgba(16,24,40,0.32), 0 2px 6px rgba(16,24,40,0.05)"
+      },
+      "grid": { "color": "rgba(70, 55, 38, 0.60)", "width": 0.022, "outerBold": true },
+      "stars": { "color": "rgba(70, 55, 38, 0.78)", "radius": 0.082 },
+      "coordinates": {
+        "color": "rgba(112, 92, 64, 0.92)",
+        "font": "\"Noto Sans SC\", \"Microsoft YaHei\", sans-serif",
+        "weight": 500,
+        "scale": 0.36
+      },
+      "stones": {
+        "radius": 0.45,
+        "black": {
+          "highlight": "#737C89",
+          "mid": "#2A303A",
+          "low": "#0B0E12",
+          "rim": "rgba(255, 255, 255, 0.16)",
+          "edgeLight": null
+        },
+        "white": {
+          "highlight": "#FFFFFF",
+          "mid": "#F8FAFC",
+          "low": "#CBD3DD",
+          "stroke": "rgba(24, 34, 52, 0.62)"
+        }
+      },
+      "shadow": { "color": "rgba(31, 41, 55, 0.30)", "blur": 0.14, "dy": 0.07 },
+      "lastMove": { "color": "#2F5BFF", "ring": "rgba(255, 255, 255, 0.95)", "radius": 0.08 },
+      "candidates": {
+        "color": "#2F5BFF",
+        "soft": "#5A73C8",
+        "fillStrong": "rgba(47, 91, 255, 0.10)",
+        "text": "#2546D2",
+        "softText": "#3F57B8"
+      },
+      "hint": { "color": "#9A4D00", "halo": "#FFFFFF" },
+      "win": { "color": "#0A7F57", "glow": "rgba(14, 159, 110, 0.40)", "ring": "#0A7F57" },
+      "foul": { "color": "#B42318", "halo": "#FFFFFF" },
+      "numbers": {
+        "font": "\"JetBrains Mono\", Consolas, monospace",
+        "onBlack": "#F5F7FA",
+        "onWhite": "#18202C"
+      }
+    },
+    "components": {
+      "titlebar": { "background": "rgba(255, 255, 255, 0.94)", "borderBottom": "#E5E8EE", "backdropBlurPx": 0 },
+      "brandMark": {
+        "background": "linear-gradient(145deg, #4672FF, #2447D8)",
+        "color": "#FFFFFF",
+        "radiusPx": 10,
+        "borderColor": "transparent",
+        "fontSizePx": 18,
+        "fontFamilyRole": "ui"
+      },
+      "brandWord": { "color": "#14171C", "fontFamilyRole": "ui", "fontSizePx": 21, "letterSpacing": "-0.02em" },
+      "brandTag": { "color": "#667080", "background": "#F1F3F7", "borderLeft": "none", "fontSizePx": 10.5 },
+      "nav": {
+        "itemColor": "#667080",
+        "itemActiveColor": "#101318",
+        "activeBackground": "#FFFFFF",
+        "activeIndicatorColor": "transparent",
+        "containerBackground": "#F0F2F6",
+        "radiusPx": 12,
+        "indicatorHeightPx": 0
+      },
+      "card": {
+        "background": "transparent",
+        "alternateBackground": "transparent",
+        "borderColor": "#E5E8EE",
+        "radiusPx": 0,
+        "shadow": "none",
+        "paddingY": 14,
+        "paddingX": 0
+      },
+      "status": {
+        "titleFontRole": "ui",
+        "titleSizePx": 27,
+        "titleColor": "#14171C",
+        "subColor": "#667080",
+        "badgeBackground": "#F0F3FF",
+        "badgeColor": "#2F5BFF",
+        "badgeBorder": "rgba(47, 91, 255, 0.18)"
+      },
+      "chip": { "background": "#FFFFFF", "borderColor": "#E1E5EC", "color": "#667080", "radiusPx": 10 },
+      "button": {
+        "radiusPx": 9,
+        "heightPx": 40,
+        "primaryBackground": "linear-gradient(180deg, #4470FF, #2F5BFF)",
+        "primaryColor": "#FFFFFF",
+        "primaryShadow": "0 8px 18px -10px rgba(47,91,255,0.75), inset 0 1px 0 rgba(255,255,255,0.20)",
+        "accentBackground": "#2F5BFF",
+        "accentBorder": "#2F5BFF",
+        "accentColor": "#FFFFFF",
+        "secondaryBackground": "#FFFFFF",
+        "secondaryBorder": "#DDE2EA",
+        "secondaryColor": "#1D2430",
+        "ghostColor": "#667080"
+      },
+      "result": {
+        "background": "linear-gradient(180deg, #F8FAFF, #F1F5FF)",
+        "borderColor": "#DCE4FF",
+        "sealBackground": "#0E9F6E",
+        "sealColor": "#FFFFFF",
+        "sealBorder": "transparent",
+        "sealRadiusPx": 10
+      },
+      "input": { "background": "#FFFFFF", "borderColor": "#DDE2EA", "color": "#14171C", "radiusPx": 8, "heightPx": 36 },
+      "dialog": {
+        "background": "#FFFFFF",
+        "borderColor": "#E5E8EE",
+        "radiusPx": 16,
+        "overlayColor": "rgba(17, 24, 39, 0.32)",
+        "shadow": "0 32px 70px -24px rgba(16,24,40,0.42)",
+        "settingsTabsBackground": "#FAFBFC"
+      },
+      "moves": {
+        "currentBackground": "rgba(47, 91, 255, 0.07)",
+        "currentBarColor": "transparent",
+        "plyColor": "#667080",
+        "coordColor": "#14171C",
+        "nextBorderColor": "#DDE2EA"
+      },
+      "switch": { "trackBackground": "#DDE2EA", "checkedBackground": "#2F5BFF", "knobColor": "#FFFFFF" },
+      "tag": { "background": "transparent", "color": "#667080", "borderColor": "#E3E7EE", "radiusPx": 6 }
+    }
+  },
+  "assets": {
+    "textures": [],
+    "fonts": [
+      {
+        "role": "display",
+        "family": "Noto Sans SC",
+        "fallbacks": ["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "system-ui", "sans-serif"],
+        "source": "system",
+        "files": [],
+        "weights": [700, 800],
+        "license": "OFL-1.1",
+        "bundle": { "candidate": false, "note": "Windows 上可由微软雅黑加粗回退" }
+      },
+      {
+        "role": "ui",
+        "family": "Noto Sans SC",
+        "fallbacks": ["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "system-ui", "sans-serif"],
+        "source": "system",
+        "files": [],
+        "weights": [400, 500, 600, 700],
+        "license": "OFL-1.1",
+        "bundle": { "candidate": false, "note": "系统回退" }
+      },
+      {
+        "role": "mono",
+        "family": "JetBrains Mono",
+        "fallbacks": ["Cascadia Mono", "Consolas", "Courier New", "monospace"],
+        "source": "system",
+        "files": [],
+        "weights": [500, 600, 700],
+        "license": "OFL-1.1",
+        "bundle": { "candidate": false, "note": "缺失时使用 Consolas/Cascadia Mono" }
+      }
+    ]
+  },
+  "fallbacks": {
+    "missingFont": "Use the role's fallbacks in order; if none exists use system sans-serif.",
+    "missingTexture": "Render the procedural gradient/grid only without grain; never block rendering or gameplay.",
+    "missingAsset": "Ignore the optional asset and use token values; log once in dev build only.",
+    "missingTheme": "Fall back to default theme a-ink; ignore unknown tokens/fields.",
+    "reducedMotion": "Collapse movement/highlight animations to instant state changes; keep state text, markers and focus unchanged."
+  }
+}

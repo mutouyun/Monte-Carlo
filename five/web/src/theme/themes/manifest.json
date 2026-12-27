@@ -1,0 +1,55 @@
+{
+  "source": "five/docs/design/themes",
+  "note": "Copied from UX Theme/Token Contract v1; docs/design is not modified or staged by this tool.",
+  "contract": "five.theme/v1",
+  "defaultThemeId": "a-ink",
+  "schema": {
+    "file": "theme.v1.schema.json",
+    "sha256": "3f9d8ea3b0f059fabbccb7016286aeeda4fae949034c3ff1668aea7aae024842",
+    "bytes": 15249
+  },
+  "themes": [
+    {
+      "themeId": "a-ink",
+      "file": "a-ink.theme.v1.json",
+      "name": "墨韵 Kaya",
+      "nameEn": "Ink & Kaya",
+      "version": "1.0.1",
+      "contract": "five.theme/v1",
+      "preferredScheme": "light",
+      "default": true,
+      "source": "five/docs/design/themes/a-ink.theme.v1.json",
+      "sha256": "35b1423d892d5532a8226cbc7ee594ea48618767c03110892c3fa389e1a41e45",
+      "bytes": 12764,
+      "cssVarCount": 276
+    },
+    {
+      "themeId": "b-studio",
+      "file": "b-studio.theme.v1.json",
+      "name": "澄明 Studio",
+      "nameEn": "Clarity Studio",
+      "version": "1.0.2",
+      "contract": "five.theme/v1",
+      "preferredScheme": "light",
+      "default": false,
+      "source": "five/docs/design/themes/b-studio.theme.v1.json",
+      "sha256": "48145a287215cf387a8c95638275e189272dac0e3b7a65f8d33588c7d61be15e",
+      "bytes": 11839,
+      "cssVarCount": 276
+    },
+    {
+      "themeId": "c-instrument",
+      "file": "c-instrument.theme.v1.json",
+      "name": "玄夜 Instrument",
+      "nameEn": "Nocturne Instrument",
+      "version": "1.0.2",
+      "contract": "five.theme/v1",
+      "preferredScheme": "dark",
+      "default": false,
+      "source": "five/docs/design/themes/c-instrument.theme.v1.json",
+      "sha256": "bcc89b31a0e9126aa4e5f6a398ac9e9451597377698f3429326debdbeb8e1fbc",
+      "bytes": 12925,
+      "cssVarCount": 277
+    }
+  ]
+}
