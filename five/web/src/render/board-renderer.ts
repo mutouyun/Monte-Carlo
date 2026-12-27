@@ -55,6 +55,9 @@ export class BoardRenderer {
   private disposed = false;
   private animateStart: number | null = null;
   private animateDuration = 220;
+  private themeEpoch = 0;
+  private staticCache: HTMLCanvasElement | null = null;
+  private staticCacheKey = '';
 
   constructor(canvas: HTMLCanvasElement, theme: CanvasThemeV1) {
     const ctx = canvas.getContext('2d');
@@ -89,6 +92,7 @@ export class BoardRenderer {
 
   setTheme(theme: CanvasThemeV1): void {
     this.theme = theme;
+    this.themeEpoch += 1;
     this.scheduleDraw();
   }
 
@@ -167,25 +171,78 @@ export class BoardRenderer {
     const boardSize = view?.boardSize ?? 0;
     const n = boardSize >= 2 ? boardSize : 0;
 
-    this.drawSurface(ctx, cssSize);
-    if (n === 0 || !view) return;
+    if (n === 0 || !view) {
+      this.drawSurface(ctx, cssSize);
+      this.staticCacheKey = '';
+      return;
+    }
 
     const geo = computeGeometry(cssSize, n, board.margin);
+    const progress = this.animationProgress();
+    const cacheKey = progress >= 1 ? this.staticCacheKeyFor(view, cssSize, target) : '';
+    if (cacheKey) {
+      if (!this.staticCache || this.staticCacheKey !== cacheKey) {
+        this.rebuildStaticCache(cacheKey, cssSize, target, view, geo);
+      }
+      if (this.staticCache) {
+        // Thinking/candidate updates only change overlays: reuse the cached
+        // surface + grid + stones layer instead of rebuilding every gradient.
+        ctx.drawImage(this.staticCache, 0, 0, cssSize, cssSize);
+        this.drawCandidates(ctx, geo, view);
+        this.drawHint(ctx, geo, view);
+        this.drawHover(ctx, geo, view);
+        return;
+      }
+    }
+
+    this.drawStatic(ctx, cssSize, geo, view, progress);
+    this.drawCandidates(ctx, geo, view);
+    this.drawHint(ctx, geo, view);
+    this.drawHover(ctx, geo, view);
+    if (this.animateStart !== null) this.scheduleDraw();
+  }
+
+  private staticCacheKeyFor(view: BoardView, cssSize: number, target: number): string {
+    return JSON.stringify([
+      this.themeEpoch, target, cssSize, view.boardSize,
+      view.cells, view.lastMove, view.winningCells, view.forbiddenPoints, view.foulMove,
+      view.showNumbers ? view.showNumbers : false,
+      view.showNumbers ? view.moveHistory : null,
+    ]);
+  }
+
+  private rebuildStaticCache(key: string, cssSize: number, target: number, view: BoardView, geo: BoardGeometry): void {
+    let cache = this.staticCache;
+    if (!cache || cache.width !== target || cache.height !== target) {
+      cache = document.createElement('canvas');
+      cache.width = target;
+      cache.height = target;
+      this.staticCache = cache;
+    }
+    const cacheCtx = cache.getContext('2d');
+    if (!cacheCtx) {
+      this.staticCache = null;
+      this.staticCacheKey = '';
+      return;
+    }
+    cacheCtx.setTransform(target / cssSize, 0, 0, target / cssSize, 0, 0);
+    cacheCtx.clearRect(0, 0, cssSize, cssSize);
+    this.drawStatic(cacheCtx, cssSize, geo, view, 1);
+    this.staticCacheKey = key;
+  }
+
+  private drawStatic(ctx: CanvasRenderingContext2D, cssSize: number, geo: BoardGeometry, view: BoardView, progress: number): void {
+    this.drawSurface(ctx, cssSize);
     this.drawGrid(ctx, geo);
     this.drawCoordinates(ctx, geo);
     this.drawStars(ctx, geo);
     if (view.winningCells && view.winningCells.length >= 2) this.drawWinningLine(ctx, geo, view.winningCells);
-    const progress = this.animationProgress();
     this.drawStones(ctx, geo, view, progress);
     if (view.showNumbers) this.drawMoveNumbers(ctx, geo, view);
     this.drawForbidden(ctx, geo, view);
-    this.drawCandidates(ctx, geo, view);
-    this.drawHint(ctx, geo, view);
     if (view.winningCells && view.winningCells.length >= 1) this.drawWinningRings(ctx, geo, view.winningCells);
     if (validCoord(view.foulMove, view.boardSize)) this.drawX(ctx, geo.point(view.foulMove.x, view.foulMove.y), geo.spacing * 0.3, view.boardSize);
     if (!view.showNumbers) this.drawLastMove(ctx, geo, view);
-    this.drawHover(ctx, geo, view);
-    if (this.animateStart !== null) this.scheduleDraw();
   }
 
   private drawSurface(ctx: CanvasRenderingContext2D, size: number): void {
