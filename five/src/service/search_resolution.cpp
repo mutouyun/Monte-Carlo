@@ -101,7 +101,8 @@ SearchRequest merge_search_request(SearchRequest base, const SearchRequest& over
 five::Result<ResolvedSearch, ResolutionError> resolve_search(
     const SearchRequest& request, const SearchLimits& limits,
     const search::EngineRegistry& engines, const ModelRegistry& models,
-    const std::vector<DifficultyPreset>& difficulties) {
+    const std::vector<DifficultyPreset>& difficulties,
+    const RuleCompatibility* expected_rule) {
     if (request.schema_version.has_value() && *request.schema_version != 1) {
         return make_error("invalid_config", "unsupported SearchConfig schema_version", "schema_version");
     }
@@ -172,7 +173,7 @@ five::Result<ResolvedSearch, ResolutionError> resolve_search(
     std::string fallback_reason;
 
     if (!wanted_model.empty()) {
-        const ModelRegistration* model = models.find(wanted_model);
+        const std::shared_ptr<const ModelRegistration> model = models.find(wanted_model);
         if (model == nullptr) {
             fallback = true;
             fallback_reason = "model_not_found";
@@ -183,36 +184,50 @@ five::Result<ResolvedSearch, ResolutionError> resolve_search(
             fallback = true;
             fallback_reason = "evaluator_unavailable";
         } else {
-            try {
-                evaluator = model->evaluator_factory();
-            } catch (...) {
-                evaluator.reset();
+            bool compatible = true;
+            if (expected_rule != nullptr && !model->rule_id.empty()) {
+                compatible = model->rule_id == expected_rule->rule_id &&
+                             (model->rule_version == 0 || model->rule_version == expected_rule->rule_version) &&
+                             (model->rule_config_hash.empty() || model->rule_config_hash == expected_rule->config_hash) &&
+                             (model->action_space_size == 0 ||
+                              model->action_space_size == expected_rule->action_space_size) &&
+                             (model->input_encoding_version == expected_rule->input_encoding_version);
             }
-            if (!evaluator) {
+            if (!compatible) {
                 fallback = true;
-                fallback_reason = "evaluator_unavailable";
+                fallback_reason = "model_incompatible";
             } else {
-                const search::EvaluatorCapabilities caps = evaluator->capabilities();
-                if (caps.input_encoding_version != five::kInputEncodingVersion || caps.action_space_size != 225) {
+                try {
+                    evaluator = model->evaluator_factory();
+                } catch (...) {
+                    evaluator.reset();
+                }
+                if (!evaluator) {
                     fallback = true;
-                    fallback_reason = "evaluator_incompatible";
-                } else if (engine->capabilities.requires_value && !caps.has_value) {
-                    fallback = true;
-                    fallback_reason = "evaluator_incompatible";
-                } else if (engine->capabilities.requires_policy && !caps.has_policy) {
-                    fallback = true;
-                    fallback_reason = "evaluator_incompatible";
-                } else if (!engine->capabilities.uses_evaluator && !engine->capabilities.requires_value &&
-                           !engine->capabilities.requires_policy) {
-                    // The requested engine does not consume evaluators at all.
-                    fallback = true;
-                    fallback_reason = "evaluator_not_used";
+                    fallback_reason = "evaluator_unavailable";
                 } else {
-                    evaluator_id = caps.evaluator_id;
-                    evaluator_version = caps.evaluator_version;
-                    model_id = model->model_id;
-                    model_version = model->model_version;
-                    model_sha256 = model->model_sha256;
+                    const search::EvaluatorCapabilities caps = evaluator->capabilities();
+                    if (caps.input_encoding_version != five::kInputEncodingVersion || caps.action_space_size != 225) {
+                        fallback = true;
+                        fallback_reason = "evaluator_incompatible";
+                    } else if (engine->capabilities.requires_value && !caps.has_value) {
+                        fallback = true;
+                        fallback_reason = "evaluator_incompatible";
+                    } else if (engine->capabilities.requires_policy && !caps.has_policy) {
+                        fallback = true;
+                        fallback_reason = "evaluator_incompatible";
+                    } else if (!engine->capabilities.uses_evaluator && !engine->capabilities.requires_value &&
+                               !engine->capabilities.requires_policy) {
+                        // The requested engine does not consume evaluators at all.
+                        fallback = true;
+                        fallback_reason = "evaluator_not_used";
+                    } else {
+                        evaluator_id = caps.evaluator_id;
+                        evaluator_version = caps.evaluator_version;
+                        model_id = model->model_id;
+                        model_version = model->model_version;
+                        model_sha256 = model->model_sha256;
+                    }
                 }
             }
         }

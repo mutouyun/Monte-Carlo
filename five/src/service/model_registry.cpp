@@ -15,19 +15,21 @@ bool ModelRegistry::register_model(ModelRegistration registration, std::string* 
     }
     std::lock_guard<std::mutex> lock(mutex_);
     for (const auto& existing : models_) {
-        if (existing->model_id == registration.model_id) {
+        if (existing.active->model_id == registration.model_id) {
             if (error != nullptr) *error = "duplicate model registration: " + registration.model_id;
             return false;
         }
     }
-    models_.push_back(std::make_shared<ModelRegistration>(std::move(registration)));
+    Entry entry;
+    entry.active = std::make_shared<const ModelRegistration>(std::move(registration));
+    models_.push_back(std::move(entry));
     return true;
 }
 
-const ModelRegistration* ModelRegistry::find(std::string_view model_id) const {
+std::shared_ptr<const ModelRegistration> ModelRegistry::find(std::string_view model_id) const {
     std::lock_guard<std::mutex> lock(mutex_);
     for (const auto& model : models_) {
-        if (model->model_id == model_id) return model.get();
+        if (model.active->model_id == model_id) return model.active;
     }
     return nullptr;
 }
@@ -36,11 +38,58 @@ std::vector<ModelRegistration> ModelRegistry::list() const {
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<ModelRegistration> result;
     result.reserve(models_.size());
-    for (const auto& model : models_) result.push_back(*model);
+    for (const auto& model : models_) result.push_back(*model.active);
     std::sort(result.begin(), result.end(), [](const ModelRegistration& a, const ModelRegistration& b) {
         return a.model_id < b.model_id;
     });
     return result;
+}
+
+bool ModelRegistry::activate_model(ModelRegistration registration, std::string* error) {
+    if (registration.model_id.empty() || registration.model_version.empty()) {
+        if (error != nullptr) *error = "model activation requires model_id and model_version";
+        return false;
+    }
+    constexpr std::size_t kMaxHistory = 8;
+    auto next = std::make_shared<const ModelRegistration>(std::move(registration));
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto& entry : models_) {
+        if (entry.active->model_id == next->model_id) {
+            entry.history.push_back(entry.active);
+            if (entry.history.size() > kMaxHistory) entry.history.erase(entry.history.begin());
+            entry.active = std::move(next);
+            return true;
+        }
+    }
+    Entry entry;
+    entry.active = std::move(next);
+    models_.push_back(std::move(entry));
+    return true;
+}
+
+bool ModelRegistry::rollback_model(std::string_view model_id, std::string* error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto& entry : models_) {
+        if (entry.active->model_id == model_id) {
+            if (entry.history.empty()) {
+                if (error != nullptr) *error = "no rollback history for model: " + std::string(model_id);
+                return false;
+            }
+            entry.active = entry.history.back();
+            entry.history.pop_back();
+            return true;
+        }
+    }
+    if (error != nullptr) *error = "model not registered: " + std::string(model_id);
+    return false;
+}
+
+std::size_t ModelRegistry::history_depth(std::string_view model_id) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (const auto& entry : models_) {
+        if (entry.active->model_id == model_id) return entry.history.size();
+    }
+    return 0;
 }
 
 namespace {

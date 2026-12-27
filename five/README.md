@@ -5,6 +5,7 @@
 > - P1 规则内核与接口契约：[`docs/p1-rule-core/README.md`](docs/p1-rule-core/README.md)、[`rules.md`](docs/p1-rule-core/rules.md)、[`api-and-versions.md`](docs/p1-rule-core/api-and-versions.md)、[`golden.md`](docs/p1-rule-core/golden.md)、[`legacy-and-migration.md`](docs/p1-rule-core/legacy-and-migration.md)
 > - P2 服务/协议/经典 MCTS/适配器：[`docs/p2-service-protocol/README.md`](docs/p2-service-protocol/README.md)、[`protocol-v1.md`](docs/p2-service-protocol/protocol-v1.md)、[`search-and-difficulty.md`](docs/p2-service-protocol/search-and-difficulty.md)、[`benchmark-and-robustness.md`](docs/p2-service-protocol/benchmark-and-robustness.md)、[`legacy-adapter.md`](docs/p2-service-protocol/legacy-adapter.md)；canonical 协议资产 `protocol/`（schema v1 revision 1.0.1 + fixtures + Node 校验器）
 > - P4A A1 训练数据生成器（可选离线工具，不进入运行时）：[`docs/p4a-training/README.md`](docs/p4a-training/README.md)；P3a stdio 网关保障：[`docs/p4a-training/stdio-gateway.md`](docs/p4a-training/stdio-gateway.md)
+> - P4A A3 ONNX Runtime CPU 推理接入（可选外部 SDK/模型，不进入运行时）：[`docs/p4a-inference/README.md`](docs/p4a-inference/README.md)
 > - 架构与决策记录：`D:\Develop\github\_team\reports\five-architecture-and-tech-plan.md` v1.1；架构页 `docs/architecture/`（历史）
 
 ## 快速开始（Windows，VS Build Tools）

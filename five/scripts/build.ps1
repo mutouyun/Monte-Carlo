@@ -35,6 +35,7 @@ $buildDir = switch ($Preset) {
     'p2-release' { 'out/p2' }
     'p2-debug'   { 'out/p2-debug' }
     'p4a-release' { 'out/p4a' }
+    'p4a-inference' { 'out/p4a-inference' }
     default      { 'out/p1' }
 }
 $vsRoot = $null

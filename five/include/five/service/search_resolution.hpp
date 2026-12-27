@@ -68,6 +68,18 @@ struct SearchRequest {
     std::map<std::string, search::EngineOptionValue> engine_options;
 };
 
+// Session rule/encoding identity used to validate a model registration before
+// an evaluator-consuming engine is resolved. Real ONNX models carry exact
+// rule_id/rule_version/config_hash; rules-agnostic builtin/test models leave
+// rule_id empty and skip the rule check.
+struct RuleCompatibility {
+    std::string rule_id;
+    std::uint32_t rule_version = 0;
+    std::string config_hash;
+    std::uint32_t input_encoding_version = 1;
+    std::uint32_t action_space_size = 225;
+};
+
 SearchRequest merge_search_request(SearchRequest base, const SearchRequest& overlay);
 
 struct ResolutionError {
@@ -106,6 +118,7 @@ struct ResolvedSearch {
 five::Result<ResolvedSearch, ResolutionError> resolve_search(
     const SearchRequest& request, const SearchLimits& limits,
     const search::EngineRegistry& engines, const ModelRegistry& models,
-    const std::vector<DifficultyPreset>& difficulties);
+    const std::vector<DifficultyPreset>& difficulties,
+    const RuleCompatibility* expected_rule = nullptr);
 
 }  // namespace five::service

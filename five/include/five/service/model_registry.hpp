@@ -30,16 +30,43 @@ struct ModelRegistration {
     std::string format = "builtin";
     std::string backend_id = "builtin";
     std::function<std::unique_ptr<search::IEvaluator>()> evaluator_factory;
+    // P4A A3: compatibility + provenance metadata used by resolve_search and
+    // hello.models. Empty rule_id/rule_config_hash mean "rules-agnostic"
+    // (used by the builtin uniform test evaluator and legacy P2 tests).
+    std::string rule_id;
+    std::uint32_t rule_version = 0;
+    std::string rule_config_hash;
+    std::uint32_t action_space_size = 225;
+    std::string backend_version;
+    std::uint32_t opset = 0;
+    std::uint32_t ir_version = 0;
+    std::uint64_t artifact_bytes = 0;
+    std::string artifact_path;
+    std::string manifest_path;
 };
 
 class ModelRegistry {
 public:
     bool register_model(ModelRegistration registration, std::string* error = nullptr);
-    const ModelRegistration* find(std::string_view model_id) const;
+    // Returns a snapshot of the active registration; safe against concurrent
+    // activate_model/rollback_model swaps (the snapshot keeps it alive).
+    std::shared_ptr<const ModelRegistration> find(std::string_view model_id) const;
     std::vector<ModelRegistration> list() const;
+    // Atomically replace (or insert) the active registration for model_id.
+    // The previous active registration is pushed onto that model's rollback
+    // history; in-flight evaluators created from the old snapshot stay valid.
+    bool activate_model(ModelRegistration registration, std::string* error = nullptr);
+    // Restore the previous active registration for model_id (LIFO, bounded
+    // history). Returns false when there is no history entry.
+    bool rollback_model(std::string_view model_id, std::string* error = nullptr);
+    std::size_t history_depth(std::string_view model_id) const;
 
 private:
-    std::vector<std::shared_ptr<ModelRegistration>> models_;
+    struct Entry {
+        std::shared_ptr<const ModelRegistration> active;
+        std::vector<std::shared_ptr<const ModelRegistration>> history;
+    };
+    std::vector<Entry> models_;
     mutable std::mutex mutex_;
 };
 

@@ -43,6 +43,11 @@ using core::Player;
 using core::Position;
 using core::RuleConfig;
 using core::RuleError;
+
+RuleCompatibility rule_compatibility(const core::RuleInfo& info, std::uint32_t action_space_size) {
+    return RuleCompatibility{info.rule_id, info.rule_version, info.config_hash, kInputEncodingVersion,
+                             action_space_size};
+}
 using core::RuleInfo;
 using core::RuleSet;
 using core::Stone;
@@ -1826,7 +1831,10 @@ CommandResult GameService::Impl::handle_new_game(ConnectionState& conn, const Js
             return make_error_result("invalid_request", message, false, error_details_field(field), true,
                                      std::nullopt, std::nullopt, session_id_for_errors);
         }
-        auto validated = resolve_search(session_search, options.limits, engines(), models(), options.difficulties);
+        const RuleCompatibility compatibility =
+            rule_compatibility(rule_info, geometry.action_space_size());
+        auto validated = resolve_search(session_search, options.limits, engines(), models(), options.difficulties,
+                                        &compatibility);
         if (validated.is_err()) return resolution_error(validated.error(), 0, session_id_for_errors);
         has_search = true;
     }
@@ -2050,7 +2058,10 @@ CommandResult GameService::Impl::handle_request_search(ConnectionState& conn, st
     }
     if (has_command_search) merged = merge_search_request(merged, command_search);
 
-    auto resolved = resolve_search(merged, options.limits, engines(), models(), options.difficulties);
+    const RuleCompatibility compatibility =
+        rule_compatibility(session->rule_info, session->ruleset->geometry().action_space_size());
+    auto resolved = resolve_search(merged, options.limits, engines(), models(), options.difficulties,
+                                   &compatibility);
     if (resolved.is_err()) return resolution_error(resolved.error(), session->state_version, sid);
 
     auto job = create_job(conn.shared_from_this(), *session, purpose, std::move(resolved.value()), merged,
@@ -2261,7 +2272,10 @@ CommandResult GameService::Impl::handle_set_options(ConnectionState& conn, std::
         }
         SearchRequest merged = session->has_session_search ? session->session_search : SearchRequest{};
         merged = merge_search_request(merged, parsed);
-        auto resolved = resolve_search(merged, options.limits, engines(), models(), options.difficulties);
+        const RuleCompatibility compatibility =
+            rule_compatibility(session->rule_info, session->ruleset->geometry().action_space_size());
+        auto resolved = resolve_search(merged, options.limits, engines(), models(), options.difficulties,
+                                       &compatibility);
         if (resolved.is_err()) return resolution_error(resolved.error(), session->state_version, sid);
         merged_search = merged;
         has_merged_search = true;

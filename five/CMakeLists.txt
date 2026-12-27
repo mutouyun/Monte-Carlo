@@ -17,6 +17,10 @@ option(FIVE_BUILD_P0_TOOLS "Build P0 headless driver, benchmark and contrast tes
 option(FIVE_BUILD_P1_CORE "Build five_core/five_search P1 targets and tests" ON)
 option(FIVE_BUILD_P2_SERVICE "Build P2 service/protocol/classic MCTS/legacy adapter and tests" OFF)
 option(FIVE_BUILD_TRAINING_TOOLS "Build offline P4A training data generator (not a runtime dependency)" OFF)
+option(FIVE_BUILD_ONNXRUNTIME "Build optional P4A A3 ONNX Runtime CPU inference/evaluator targets" OFF)
+set(FIVE_ONNXRUNTIME_ROOT "" CACHE PATH "External ONNX Runtime C++ SDK root (include/, lib/, bin/)")
+set(FIVE_ONNXRUNTIME_MODEL_DIR "" CACHE PATH "External T0 model directory containing manifest.json + model.onnx")
+set(FIVE_A3_PARITY_FIXTURE "" CACHE FILEPATH "Optional C++ vs Python ORT parity fixture JSON")
 set(FIVE_BUILD_PRESET "custom" CACHE STRING "Preset name recorded in five.bench/1 metadata")
 
 set(FIVE_BIN_DIR "${CMAKE_BINARY_DIR}/bin")
@@ -179,7 +183,8 @@ if(FIVE_BUILD_P1_CORE)
     src/search/search_config.cpp
     src/search/mocks.cpp
     src/search/classic_mcts.cpp
-    src/search/engine_registry.cpp)
+    src/search/engine_registry.cpp
+    src/search/onnx_evaluator.cpp)
   target_include_directories(five_search
     PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}/include"
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -228,10 +233,11 @@ if(FIVE_BUILD_P1_CORE)
   add_executable(five_core_contract_test tests/core_contract_test.cpp)
   add_executable(five_encoding_test tests/encoding_test.cpp)
   add_executable(five_search_contract_test tests/search_contract_test.cpp)
+  add_executable(five_onnx_evaluator_test tests/onnx_evaluator_test.cpp)
   foreach(_five_test_target
       five_core_rules_test five_core_config_test five_core_golden_test
       five_core_property_test five_core_contract_test five_encoding_test
-      five_search_contract_test)
+      five_search_contract_test five_onnx_evaluator_test)
     target_include_directories(${_five_test_target} PRIVATE
       "${CMAKE_CURRENT_SOURCE_DIR}/tests"
       "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -248,6 +254,8 @@ if(FIVE_BUILD_P1_CORE)
   target_link_libraries(five_core_contract_test PRIVATE five_core)
   target_link_libraries(five_encoding_test PRIVATE five_core)
   target_link_libraries(five_search_contract_test PRIVATE five_search)
+  target_link_libraries(five_onnx_evaluator_test PRIVATE five_search)
+  target_include_directories(five_onnx_evaluator_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
   add_test(NAME rules.units COMMAND five_core_rules_test)
   add_test(NAME rules.config COMMAND five_core_config_test)
@@ -256,6 +264,7 @@ if(FIVE_BUILD_P1_CORE)
   add_test(NAME rules.property_random COMMAND five_core_property_test)
   add_test(NAME rules.contract_plugin COMMAND five_core_contract_test)
   add_test(NAME search.contract_mock COMMAND five_search_contract_test)
+  add_test(NAME search.onnx_evaluator_contract COMMAND five_onnx_evaluator_test)
   add_test(NAME rules.cli_selfplay COMMAND five_core_cli selfplay --games 20 --seed 20261227)
   if(FIVE_BUILD_P2_SERVICE)
     # legacy.five_api_smoke is bound to the P2 adapter smoke test below.
@@ -263,7 +272,7 @@ if(FIVE_BUILD_P1_CORE)
     add_test(NAME legacy.five_api_smoke COMMAND five_headless smoke --timeout 0 --moves 1)
   endif()
   set_tests_properties(rules.units rules.config rules.golden_cases rules.golden_encoding
-    rules.property_random rules.contract_plugin search.contract_mock rules.cli_selfplay
+    rules.property_random rules.contract_plugin search.contract_mock search.onnx_evaluator_contract rules.cli_selfplay
     PROPERTIES TIMEOUT 180)
   if(NOT FIVE_BUILD_P2_SERVICE AND TARGET five_headless)
     set_tests_properties(legacy.five_api_smoke PROPERTIES TIMEOUT 60)
@@ -435,4 +444,84 @@ if(FIVE_BUILD_TRAINING_TOOLS)
     set_tests_properties(training.shard_merge_smoke PROPERTIES
       DEPENDS training.train_gen_smoke TIMEOUT 60)
   endif()
+endif()
+
+if(FIVE_BUILD_ONNXRUNTIME)
+  if(NOT FIVE_BUILD_P1_CORE OR NOT FIVE_BUILD_P2_SERVICE)
+    message(FATAL_ERROR "FIVE_BUILD_ONNXRUNTIME=ON requires FIVE_BUILD_P1_CORE=ON and FIVE_BUILD_P2_SERVICE=ON")
+  endif()
+  if(FIVE_ONNXRUNTIME_ROOT STREQUAL "" OR NOT EXISTS "${FIVE_ONNXRUNTIME_ROOT}/include/onnxruntime_cxx_api.h")
+    message(FATAL_ERROR "FIVE_ONNXRUNTIME_ROOT must point to the ONNX Runtime C++ SDK (include/onnxruntime_cxx_api.h)")
+  endif()
+  if(WIN32)
+    set(_five_ort_library "${FIVE_ONNXRUNTIME_ROOT}/lib/onnxruntime.lib")
+    set(_five_ort_runtime "${FIVE_ONNXRUNTIME_ROOT}/bin/onnxruntime.dll")
+  elseif(APPLE)
+    set(_five_ort_library "${FIVE_ONNXRUNTIME_ROOT}/lib/libonnxruntime.dylib")
+    set(_five_ort_runtime "${_five_ort_library}")
+  else()
+    set(_five_ort_library "${FIVE_ONNXRUNTIME_ROOT}/lib/libonnxruntime.so")
+    set(_five_ort_runtime "${_five_ort_library}")
+  endif()
+  if(NOT EXISTS "${_five_ort_library}")
+    message(FATAL_ERROR "ONNX Runtime library not found: ${_five_ort_library}")
+  endif()
+
+  add_library(five_onnx STATIC
+    src/search/onnx_runtime_backend.cpp
+    src/service/onnx_model_loader.cpp)
+  target_include_directories(five_onnx
+    PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${FIVE_ONNXRUNTIME_ROOT}/include")
+  target_link_libraries(five_onnx PUBLIC five_service five_search five_core Threads::Threads)
+  if(MSVC)
+    target_compile_options(five_onnx PRIVATE /W3 /utf-8)
+  else()
+    target_compile_options(five_onnx PRIVATE -Wall -Wextra)
+  endif()
+
+  if(FIVE_ONNXRUNTIME_MODEL_DIR STREQUAL "" OR NOT EXISTS "${FIVE_ONNXRUNTIME_MODEL_DIR}/manifest.json")
+    message(FATAL_ERROR "FIVE_ONNXRUNTIME_MODEL_DIR must point to the T0 model dir (manifest.json + model.onnx)")
+  endif()
+
+  add_executable(five_onnx_inference_test tests/onnx_inference_test.cpp)
+  target_include_directories(five_onnx_inference_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${FIVE_ONNXRUNTIME_ROOT}/include")
+  target_link_libraries(five_onnx_inference_test PRIVATE five_onnx five_service five_search five_core Threads::Threads)
+  target_compile_definitions(five_onnx_inference_test PRIVATE
+    "FIVE_A3_MODEL_DIR=\"${FIVE_ONNXRUNTIME_MODEL_DIR}\"")
+  if(NOT FIVE_A3_PARITY_FIXTURE STREQUAL "" AND EXISTS "${FIVE_A3_PARITY_FIXTURE}")
+    target_compile_definitions(five_onnx_inference_test PRIVATE
+      "FIVE_A3_PARITY_FIXTURE=\"${FIVE_A3_PARITY_FIXTURE}\"")
+  endif()
+  if(MSVC)
+    target_compile_options(five_onnx_inference_test PRIVATE /W3 /utf-8)
+  else()
+    target_compile_options(five_onnx_inference_test PRIVATE -Wall -Wextra)
+  endif()
+
+  add_executable(five_onnx_bench tools/five_onnx_bench.cpp)
+  target_include_directories(five_onnx_bench PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${FIVE_ONNXRUNTIME_ROOT}/include")
+  target_link_libraries(five_onnx_bench PRIVATE five_onnx five_service five_search five_core Threads::Threads)
+  if(MSVC)
+    target_compile_options(five_onnx_bench PRIVATE /W3 /utf-8)
+  else()
+    target_compile_options(five_onnx_bench PRIVATE -Wall -Wextra)
+  endif()
+
+  foreach(_five_onnx_target five_onnx_inference_test five_onnx_bench)
+    add_custom_command(TARGET ${_five_onnx_target} POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_five_ort_runtime}" "$<TARGET_FILE_DIR:${_five_onnx_target}>")
+  endforeach()
+  set(FIVE_ONNXRUNTIME_LIBRARY "${_five_ort_library}")
+  target_link_libraries(five_onnx_inference_test PRIVATE "${_five_ort_library}")
+  target_link_libraries(five_onnx_bench PRIVATE "${_five_ort_library}")
+  add_test(NAME onnx.inference_contract COMMAND five_onnx_inference_test)
+  set_tests_properties(onnx.inference_contract PROPERTIES TIMEOUT 180)
 endif()

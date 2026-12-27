@@ -100,6 +100,25 @@
         "FIVE_BUILD_TRAINING_TOOLS": "ON",
         "FIVE_BUILD_PRESET": "p4a-release"
       }
+    },
+    {
+      "name": "p4a-inference",
+      "displayName": "P4A A3 ONNX Runtime CPU inference/evaluator targets (external ORT SDK + T0 model, Release)",
+      "description": "Optional ONNX Runtime CPU integration build. Requires FIVE_ONNXRUNTIME_ROOT, FIVE_ONNXRUNTIME_MODEL_DIR and (optionally) FIVE_A3_PARITY_FIXTURE environment variables; models/ORT stay outside the repository.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/p4a-inference",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "FIVE_BUILD_P0_TOOLS": "OFF",
+        "FIVE_BUILD_P1_CORE": "ON",
+        "FIVE_BUILD_P2_SERVICE": "ON",
+        "FIVE_BUILD_TRAINING_TOOLS": "OFF",
+        "FIVE_BUILD_ONNXRUNTIME": "ON",
+        "FIVE_ONNXRUNTIME_ROOT": "$env{FIVE_ONNXRUNTIME_ROOT}",
+        "FIVE_ONNXRUNTIME_MODEL_DIR": "$env{FIVE_ONNXRUNTIME_MODEL_DIR}",
+        "FIVE_A3_PARITY_FIXTURE": "$env{FIVE_A3_PARITY_FIXTURE}",
+        "FIVE_BUILD_PRESET": "p4a-inference"
+      }
     }
   ],
   "buildPresets": [
@@ -130,6 +149,10 @@
     {
       "name": "p4a-release",
       "configurePreset": "p4a-release"
+    },
+    {
+      "name": "p4a-inference",
+      "configurePreset": "p4a-inference"
     }
   ],
   "testPresets": [
@@ -157,6 +180,13 @@
     {
       "name": "p4a-release",
       "configurePreset": "p4a-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "p4a-inference",
+      "configurePreset": "p4a-inference",
       "output": {
         "outputOnFailure": true
       }
