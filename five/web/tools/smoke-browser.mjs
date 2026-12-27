@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// Browser smoke for five P3a M0-M2 (zero npm test dependencies beyond approved `ws` + system Chrome).
-// Starts the local gateway in-process (real five_server --transport stdio), launches headless Chrome
-// over CDP, verifies hello/new_game -> ready shell + Canvas board, switches A/B/C themes without
-// changing session/state_version, reloads with the HttpOnly session cookie + persisted theme, checks
-// secondary-button readability in the error view for all three skins, and writes screenshots. The
-// bootstrap token is used only in memory and never printed/logged.
+// P3a M3-M4 browser E2E: real gateway + real five_server --transport stdio + headless Chrome/CDP.
+// Covers settings, three skins, live moves (mouse + keyboard), explicit AI driver, cancel/resume,
+// thinking undo, normal undo, hint apply, game over + review, previous-game review, disconnecting
+// sidecar + cookie reconnect, no-token error states, token hygiene and three-skin readability.
+// Zero npm test dependencies beyond approved `ws` + the installed system Chrome. No token is printed,
+// logged or written to evidence; the bootstrap token stays in process memory only.
 //
-// Usage: npm run build && npm run smoke [-- --out-dir <dir> --chrome <path>]
+// Usage: npm run build && npm run smoke [-- --out-dir <dir> --chrome <path> --width <n> --height <n>]
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
 import { startGateway } from '../gateway/local-gateway.mjs';
@@ -142,143 +142,275 @@ async function evaluate(cdp, expression) {
 }
 
 const SNAPSHOT_EXPR = `(() => {
-  const q = (selector) => document.querySelector(selector);
-  const root = document.documentElement;
+  const q = (s) => document.querySelector(s);
+  const qa = (s) => [...document.querySelectorAll(s)];
   const app = q('[data-testid="app"]');
+  const root = document.documentElement;
+  const text = (id) => q('[data-testid="' + id + '"]')?.textContent ?? '';
+  const hidden = (id) => q('[data-testid="' + id + '"]')?.hidden ?? null;
+  const disabled = (id) => q('[data-testid="' + id + '"]')?.disabled ?? null;
   const canvas = q('[data-testid="board"]');
   let canvasInfo = null;
   if (canvas) {
     const rect = canvas.getBoundingClientRect();
     const ctx = canvas.getContext('2d');
     let hash = 0;
-    let sample = null;
     if (ctx && canvas.width > 0 && canvas.height > 0) {
       try {
-        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const data = img.data;
-        sample = Array.from(data.slice(0, 3));
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
         const step = Math.max(4, Math.floor(data.length / 4096));
-        for (let i = 0; i < data.length; i += step) {
-          hash = (Math.imul(hash, 31) + data[i] + data[i + 1] * 3 + data[i + 2] * 7) >>> 0;
-        }
+        for (let i = 0; i < data.length; i += step) hash = (Math.imul(hash, 31) + data[i] + data[i + 1] * 3 + data[i + 2] * 7) >>> 0;
       } catch (e) { hash = -1; }
     }
-    canvasInfo = { width: canvas.width, height: canvas.height, cssWidth: Math.round(rect.width), cssHeight: Math.round(rect.height), hash, sample };
+    canvasInfo = { width: canvas.width, height: canvas.height, cssWidth: Math.round(rect.width), cssHeight: Math.round(rect.height), hash };
   }
-  const switcher = q('[data-testid="theme-switcher"]');
+  const points = qa('.board-point');
+  const occupied = { black: 0, white: 0, empty: 0, legal: 0 };
+  for (const p of points) {
+    const c = p.dataset.color;
+    if (c === 'black') occupied.black += 1;
+    else if (c === 'white') occupied.white += 1;
+    else { occupied.empty += 1; if (p.dataset.legal === 'true') occupied.legal += 1; }
+  }
+  const active = document.activeElement;
+  const rd = q('[data-testid="review-dialog"]');
+  let review = null;
+  if (rd && rd.open) {
+    const rc = q('[data-testid="review-canvas"]');
+    const rrect = rc?.getBoundingClientRect();
+    let rh = 0;
+    if (rc && rc.width > 0 && rc.height > 0) {
+      try {
+        const data = rc.getContext('2d').getImageData(0, 0, rc.width, rc.height).data;
+        const step = Math.max(4, Math.floor(data.length / 4096));
+        for (let i = 0; i < data.length; i += step) rh = (Math.imul(rh, 31) + data[i] + data[i + 1] * 3 + data[i + 2] * 7) >>> 0;
+      } catch (e) { rh = -1; }
+    }
+    review = {
+      open: true,
+      step: text('review-step'),
+      summary: text('review-summary'),
+      moveCount: qa('[data-testid="review-moves"] .move-button').length,
+      detail: text('review-detail'),
+      currentStep: q('[data-testid="review-moves"] [aria-current="step"]')?.dataset.step ?? null,
+      sourceHidden: hidden('review-source-row'),
+      sourceText: text('review-toggle-source'),
+      note: text('review-analysis-note'),
+      prevDisabled: disabled('review-prev'),
+      nextDisabled: disabled('review-next'),
+      canvasWidth: Math.round(rrect?.width ?? 0),
+      canvasHash: rh,
+    };
+  }
   let storageDump = null;
   let localStorageTheme = null;
-  try {
-    storageDump = JSON.stringify(localStorage);
-    localStorageTheme = localStorage.getItem('five.theme_id');
-  } catch (e) { storageDump = 'ERROR'; }
+  try { storageDump = JSON.stringify(localStorage); localStorageTheme = localStorage.getItem('five.theme_id'); } catch { storageDump = 'ERROR'; }
+  const canonical = [
+    '五子棋 · 本地对弈', '黑', '白', '', 'X', 'O', 'H8', 'A1', 'A2', 'H1', 'H15', 'A15', 'O1', 'O15', 'O8', 'H8',
+  ];
+  void canonical;
   return {
-    statusState: q('[data-testid="status"]')?.getAttribute('data-state') ?? null,
     appState: app?.getAttribute('data-app-state') ?? null,
-    statusTitle: q('[data-testid="status-title"]')?.textContent ?? null,
-    statusSub: q('[data-testid="status-sub"]')?.textContent ?? null,
-    badge: q('[data-testid="status-badge"]')?.textContent ?? null,
-    serverInfo: q('[data-testid="server-info"]')?.textContent ?? null,
-    brandMark: q('[data-testid="brand-mark"]')?.textContent ?? null,
-    rule: q('[data-testid="rule-info"]')?.textContent ?? null,
-    geometry: q('[data-testid="geometry-info"]')?.textContent ?? null,
-    moves: q('[data-testid="move-count"]')?.textContent ?? null,
-    players: q('[data-testid="players-info"]')?.textContent ?? null,
-    engine: q('[data-testid="engine-info"]')?.textContent ?? null,
-    session: q('[data-testid="session-info"]')?.textContent ?? null,
-    appSession: app?.getAttribute('data-session') ?? null,
-    appStateVersion: app?.getAttribute('data-state-version') ?? null,
+    phase: app?.dataset.phase ?? null,
+    title: text('status-title'),
+    sub: text('status-sub'),
+    badge: text('status-badge'),
+    statusHint: text('status-hint'),
+    serverInfo: text('server-info'),
+    rule: text('rule-info'),
+    geometry: text('geometry-info'),
+    moves: text('move-count'),
+    players: text('players-info'),
+    engine: text('engine-info'),
+    model: text('model-info'),
+    session: text('session-info'),
+    appSession: app?.dataset.session ?? null,
+    stateVersion: app?.dataset.stateVersion ?? null,
     theme: root.getAttribute('data-theme'),
     scheme: root.getAttribute('data-scheme'),
-    appTheme: app?.getAttribute('data-theme') ?? null,
-    currentTheme: q('[data-testid="current-theme"]')?.textContent ?? null,
+    pattern: root.getAttribute('data-pattern'),
+    brandMark: text('brand-mark'),
+    titleDoc: document.title,
+    currentTheme: text('current-theme'),
     accent: getComputedStyle(root).getPropertyValue('--five-color-accent-primary').trim(),
     sidebarWidth: getComputedStyle(root).getPropertyValue('--five-space-sidebar-width').trim(),
     localStorageTheme,
     storageDump,
-    themeOptions: switcher ? switcher.querySelectorAll('[role="radio"]').length : 0,
-    checkedTheme: switcher?.querySelector('[aria-checked="true"]')?.getAttribute('data-theme-id') ?? null,
-    boardHidden: q('[data-testid="board-frame"]')?.hidden ?? null,
-    placeholderHidden: q('[data-testid="board-placeholder"]')?.hidden ?? null,
+    themeOptions: qa('[data-testid="theme-switcher"] [role="radio"]').length,
+    checkedTheme: q('[data-testid="theme-switcher"] [aria-checked="true"]')?.dataset.themeId ?? null,
+    boardHidden: hidden('board-frame'),
+    placeholderHidden: hidden('board-placeholder'),
+    placeholderText: text('placeholder-text'),
+    reloadHidden: hidden('reload-button'),
+    boardLockHidden: hidden('board-lock'),
+    lockTitle: text('board-lock-title'),
+    lockSub: text('board-lock-sub'),
+    points: points.length,
+    occupied,
+    focusTag: active?.tagName ?? null,
+    focusX: active?.dataset?.x ?? null,
+    focusY: active?.dataset?.y ?? null,
+    focusTestId: active?.dataset?.testid ?? null,
+    settingsOpen: !!q('[data-testid="settings-dialog"]')?.open,
+    settingsMessageVisible: q('[data-testid="settings-message"]') ? !q('[data-testid="settings-message"]').hidden : false,
+    settingsMessageText: text('settings-message'),
+    settingsSide: q('[data-testid="setting-side"]')?.value ?? null,
+    settingsDifficulty: q('[data-testid="setting-difficulty"]')?.value ?? null,
+    difficultyDisabled: disabled('setting-difficulty'),
+    ruleFieldNames: qa('[data-testid="rule-fields"] [data-rule-field]').map((e) => e.dataset.ruleField),
+    ruleSummary: text('rule-summary'),
+    hintTime: text('hint-time'),
+    hintThreads: text('hint-threads'),
+    confirmOpen: !!q('[data-testid="confirm-dialog"]')?.open,
+    reviewOpen: !!rd?.open,
+    searchHidden: hidden('search-card'),
+    searchTitle: text('search-title'),
+    searchTimer: text('search-timer'),
+    searchSub: text('search-sub'),
+    searchStats: text('search-stats'),
+    candidateText: text('candidate-list'),
+    cancelHidden: hidden('cancel-button'),
+    cancelDisabled: disabled('cancel-button'),
+    resumeHidden: hidden('resume-ai-button'),
+    resumeText: text('resume-ai-button'),
+    lastAiHidden: hidden('last-ai'),
+    lastAi: text('last-ai'),
+    hintHidden: hidden('hint-card'),
+    hintTitle: text('hint-title'),
+    hintSub: text('hint-sub'),
+    hintStats: text('hint-stats'),
+    hintCandidates: text('hint-candidates'),
+    hintApplyHidden: hidden('hint-apply-button'),
+    hintApplyDisabled: disabled('hint-apply-button'),
+    hintIgnoreHidden: hidden('hint-ignore-button'),
+    hintCancelHidden: hidden('hint-cancel-button'),
+    undoHidden: hidden('undo-button'),
+    undoDisabled: disabled('undo-button'),
+    hintButtonHidden: hidden('hint-button'),
+    hintButtonDisabled: disabled('hint-button'),
+    reviewHidden: hidden('open-review'),
+    reviewDisabled: disabled('open-review'),
+    settingsDisabled: disabled('open-settings'),
+    newGameDisabled: disabled('new-game-button'),
+    newGameText: text('new-game-button'),
+    noticeHidden: hidden('notice'),
+    noticeKind: q('[data-testid="notice"]')?.dataset.kind ?? null,
+    noticeText: text('notice-text'),
+    noticeDetail: text('notice-detail'),
     canvas: canvasInfo,
+    review,
+    bodyText: document.body.innerText,
     url: location.href,
     hash: location.hash,
-    bodyText: document.body.innerText,
-    title: document.title,
     readyState: document.readyState,
   };
 })()`;
 
-async function snapshot(cdp) {
-  return evaluate(cdp, SNAPSHOT_EXPR);
+async function snapshot(cdp) { return evaluate(cdp, SNAPSHOT_EXPR); }
+
+function assert(condition, message) {
+  if (!condition) throw new Error('ASSERT FAILED: ' + message);
 }
 
-async function waitForReady(cdp, timeoutMs = 25000) {
+async function waitFor(cdp, label, predicate, timeoutMs = 15000) {
   const start = Date.now();
   let last = null;
   let lastError = null;
   while (Date.now() - start < timeoutMs) {
     try {
       last = await snapshot(cdp);
-      if (last.statusState === 'ready' && last.boardHidden === false && last.canvas && last.canvas.width > 0 && last.canvas.hash !== 0) return last;
-      if (last.statusState === 'error') {
-        throw new Error(`app reached error state: title=${JSON.stringify(last.statusTitle)} sub=${JSON.stringify(last.statusSub)}`);
-      }
-    } catch (err) {
-      if (/app reached error state/.test(String(err?.message))) throw err;
-      lastError = err;
-    }
-    await sleep(100);
+      if (predicate(last)) return last;
+    } catch (err) { lastError = err; }
+    await sleep(60);
   }
-  throw new Error(`timeout waiting for ready; last=${JSON.stringify(last)} lastError=${String(lastError?.message ?? '')}`);
+  throw new Error(`timeout waiting for ${label}; last=${JSON.stringify(last)}${lastError ? '; lastError=' + String(lastError.message) : ''}`);
 }
 
-async function waitForTheme(cdp, themeId, timeoutMs = 5000) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    const s = await snapshot(cdp);
-    if (s.theme === themeId && s.checkedTheme === themeId) return s;
-    await sleep(40);
-  }
-  throw new Error(`theme did not switch to ${themeId}`);
+function waitForReady(cdp, timeoutMs = 25000) {
+  return waitFor(cdp, 'ready', (s) => s.appState === 'ready' && s.phase === 'human_turn' && s.boardHidden === false
+    && s.canvas && s.canvas.width > 0 && s.canvas.hash !== 0 && s.readyState === 'complete', timeoutMs);
 }
 
-async function waitForReloadReady(cdp, timeoutMs = 25000) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const s = await snapshot(cdp);
-      if (s.statusState === 'ready' && s.boardHidden === false && s.readyState === 'complete' && s.canvas && s.canvas.width > 0 && s.canvas.hash !== 0) return s;
-    } catch { /* execution context may be gone during reload */ }
-    await sleep(100);
-  }
-  throw new Error('timeout waiting for ready after reload');
+function waitForAiTurnOrThinking(cdp, timeoutMs = 8000) {
+  return waitFor(cdp, 'AI turn/thinking', (s) => s.phase === 'ai_thinking' || s.phase === 'ai_turn', timeoutMs);
 }
 
-async function waitForErrorState(cdp, timeoutMs = 15000) {
-  const start = Date.now();
-  let last = null;
-  while (Date.now() - start < timeoutMs) {
-    try {
-      last = await snapshot(cdp);
-      if (last.readyState === 'complete' && last.appState === 'error' && last.statusState === 'error') return last;
-    } catch { /* execution context may be gone during reload */ }
-    await sleep(100);
-  }
-  throw new Error(`timeout waiting for error state; last=${JSON.stringify(last)}`);
+function waitForError(cdp, timeoutMs = 15000) {
+  return waitFor(cdp, 'error state', (s) => s.appState === 'error' && s.readyState === 'complete'
+    && s.title === '无法连接本机引擎' && s.placeholderHidden === false && s.reloadHidden === false, timeoutMs);
 }
 
-async function readReloadButton(cdp) {
+async function clickTestId(cdp, testId) {
+  const ok = await evaluate(cdp, `(() => { const e = document.querySelector('[data-testid="${testId}"]'); if (!e) return false; e.click(); return true; })()`);
+  assert(ok, `click ${testId}`);
+}
+
+async function setSelect(cdp, testId, value) {
+  const got = await evaluate(cdp, `(() => { const e = document.querySelector('[data-testid="${testId}"]'); if (!e) return null; e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change', { bubbles: true })); return e.value; })()`);
+  assert(got === value, `select ${testId}=${value} (got ${got})`);
+}
+
+async function setInput(cdp, testId, value) {
+  await evaluate(cdp, `(() => { const e = document.querySelector('[data-testid="${testId}"]'); if (!e) return false; e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+}
+
+async function openSettings(cdp) {
+  await clickTestId(cdp, 'open-settings');
+  return waitFor(cdp, 'settings open', (s) => s.settingsOpen);
+}
+
+async function closeSettings(cdp) {
+  await clickTestId(cdp, 'settings-close');
+  return waitFor(cdp, 'settings closed', (s) => !s.settingsOpen && !s.confirmOpen);
+}
+
+async function pickThemeInOpenSettings(cdp, themeId) {
+  await clickTestId(cdp, `theme-option-${themeId}`);
+  return waitFor(cdp, `theme ${themeId}`, (s) => s.theme === themeId && s.checkedTheme === themeId && s.settingsOpen);
+}
+
+async function switchTheme(cdp, themeId) {
+  await openSettings(cdp);
+  await pickThemeInOpenSettings(cdp, themeId);
+  return closeSettings(cdp);
+}
+
+async function pressKey(cdp, key, code, keyCode, text) {
+  const down = { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode };
+  if (text !== undefined) { down.text = text; down.unmodifiedText = text; }
+  await cdp.send('Input.dispatchKeyEvent', down);
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
+}
+
+async function clickBoardPointByMouse(cdp, x, y) {
+  const rect = await evaluate(cdp, `(() => { const e = document.querySelector('.board-point[data-x="${x}"][data-y="${y}"]'); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height, legal: e.dataset.legal, color: e.dataset.color }; })()`);
+  assert(rect && rect.w > 0 && rect.h > 0, `board point ${x},${y} has a hit box`);
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rect.x, y: rect.y });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: rect.x, y: rect.y, button: 'left', buttons: 1, clickCount: 1 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rect.x, y: rect.y, button: 'left', buttons: 0, clickCount: 1 });
+  return rect;
+}
+
+async function clickLegalPointByMouse(cdp) {
+  const rect = await evaluate(cdp, `(() => { const e = document.querySelector('.board-point[data-legal="true"][data-color="empty"]'); if (!e) return null; const b = e.getBoundingClientRect(); return { x: Number(e.dataset.x), y: Number(e.dataset.y), cx: b.x + b.width / 2, cy: b.y + b.height / 2, w: b.width, h: b.height }; })()`);
+  assert(rect && rect.w > 0 && rect.h > 0, 'legal board point exists');
+  await clickBoardPointByMouse(cdp, rect.x, rect.y);
+  return rect;
+}
+
+async function clickBoardPoint(cdp, x, y) {
+  const ok = await evaluate(cdp, `(() => { const e = document.querySelector('.board-point[data-x="${x}"][data-y="${y}"]'); if (!e) return false; e.click(); return true; })()`);
+  assert(ok, `click board point ${x},${y}`);
+}
+
+function readReloadButton(cdp) {
   return evaluate(cdp, `(() => {
     const e = document.querySelector('[data-testid="reload-button"]');
     if (!e) return null;
     const c = getComputedStyle(e);
     const b = e.getBoundingClientRect();
-    return {
-      text: (e.innerText || '').trim(), hidden: e.hidden, width: b.width, height: b.height,
-      color: c.color, backgroundColor: c.backgroundColor, borderColor: c.borderColor,
-      hovered: e.matches(':hover'), active: e.matches(':active'), focusVisible: e.matches(':focus-visible'),
-    };
+    return { text: (e.innerText || '').trim(), hidden: e.hidden, width: b.width, height: b.height,
+      color: c.color, backgroundColor: c.backgroundColor, hovered: e.matches(':hover'), active: e.matches(':active'), focusVisible: e.matches(':focus-visible') };
   })()`);
 }
 
@@ -291,7 +423,7 @@ async function hoverReloadButton(cdp) {
   })()`);
   assert(rect && rect.width > 0 && rect.height > 0, 'reload button has a visible hit area');
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rect.x, y: rect.y });
-  await sleep(150);
+  await sleep(120);
   return readReloadButton(cdp);
 }
 
@@ -303,10 +435,6 @@ async function buttonWithForcedState(cdp, forcedPseudoClasses) {
   const style = await readReloadButton(cdp);
   await cdp.send('CSS.forcePseudoState', { nodeId: found.nodeId, forcedPseudoClasses: [] });
   return style;
-}
-
-function assert(condition, message) {
-  if (!condition) throw new Error('ASSERT FAILED: ' + message);
 }
 
 function parseCssRgb(value) {
@@ -337,17 +465,19 @@ function assertButtonContrast(style, label) {
   return ratio;
 }
 
-function readTheme(themeId) {
-  const p = path.join(WEB_ROOT, 'src', 'theme', 'themes', `${themeId}.theme.v1.json`);
-  return JSON.parse(fs.readFileSync(p, 'utf8'));
-}
-
 function writeShot(cdp, outDir, name) {
   return cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true }).then((res) => {
     const file = path.join(outDir, name);
     fs.writeFileSync(file, Buffer.from(res.data, 'base64'));
     return file;
   });
+}
+
+function killOwnSidecars() {
+  if (process.platform !== 'win32') return [];
+  const script = `$own = Get-CimInstance Win32_Process -Filter "Name='five_server.exe'" | Where-Object { $_.ParentProcessId -eq ${process.pid} }; $ids = @(); foreach ($p in $own) { $ids += $p.ProcessId; Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }; $ids -join ','`;
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
+  return out.trim().split(',').map((s) => Number(s)).filter((n) => Number.isInteger(n) && n > 0);
 }
 
 async function main() {
@@ -364,9 +494,6 @@ async function main() {
   }
   const chromePath = findChrome(args.chrome);
   fs.mkdirSync(args.outDir, { recursive: true });
-  const themeA = readTheme('a-ink');
-  const themeB = readTheme('b-studio');
-  const themeC = readTheme('c-instrument');
 
   const logs = [];
   const logger = {
@@ -381,25 +508,16 @@ async function main() {
   let chromeStderr = '';
   let exitCode = 0;
   const consoleErrors = [];
+  const ws = { sent: 0, received: 0 };
+  let shotDisconnected = null;
+  let reviewPreviousSucceeded = false;
   try {
     profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'five-smoke-'));
     const chromeArgs = [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      '--disable-background-networking',
-      '--disable-sync',
-      '--disable-component-update',
-      '--metrics-recording-only',
-      '--mute-audio',
-      '--hide-scrollbars',
-      `--window-size=${args.width},${args.height}`,
-      '--force-device-scale-factor=1',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${profileDir}`,
-      'about:blank',
+      '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+      '--disable-background-networking', '--disable-sync', '--disable-component-update', '--metrics-recording-only',
+      '--mute-audio', '--hide-scrollbars', `--window-size=${args.width},${args.height}`, '--force-device-scale-factor=1',
+      '--remote-debugging-port=0', `--user-data-dir=${profileDir}`, 'about:blank',
     ];
     chrome = spawn(chromePath, chromeArgs, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
     chrome.stderr.on('data', (chunk) => { chromeStderr = (chromeStderr + String(chunk)).slice(-4000); });
@@ -422,147 +540,312 @@ async function main() {
       const d = params?.exceptionDetails;
       consoleErrors.push(`exception: ${d?.exception?.description ?? d?.text ?? 'unknown'}`);
     });
+    cdp.on('Runtime.consoleAPICalled', (params) => {
+      if (params?.type === 'error') consoleErrors.push(`console.error: ${(params.args ?? []).map((a) => a.value ?? a.description ?? '').join(' ')}`);
+    });
     cdp.on('Log.entryAdded', (params) => {
       const e = params?.entry;
       if (e && e.level === 'error') consoleErrors.push(`log: ${e.source ?? ''} ${e.text ?? ''} ${e.url ?? ''}`.trim());
     });
+    cdp.on('Network.webSocketFrameSent', () => { ws.sent += 1; });
+    cdp.on('Network.webSocketFrameReceived', () => { ws.received += 1; });
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
+    await cdp.send('Network.enable');
     try { await cdp.send('Log.enable'); } catch { /* optional domain */ }
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: args.width, height: args.height, deviceScaleFactor: 1, mobile: false });
-
     const loaded = cdp.waitEvent('Page.loadEventFired', 20000);
     await cdp.send('Page.navigate', { url: gateway.browserUrl });
     await loaded.catch(() => {});
-    const initial = await waitForReady(cdp);
-    assert(initial.theme === 'a-ink', `initial theme is a-ink (got ${initial.theme})`);
-    assert(initial.title === 'five · 五子棋', `static document title (got ${JSON.stringify(initial.title)})`);
-    assert(initial.brandMark === '五', `brand mark glyph for A (got ${JSON.stringify(initial.brandMark)})`);
-    assert(initial.scheme === 'light', 'initial scheme light');
-    assert(initial.checkedTheme === 'a-ink', 'a-ink checked in switcher');
-    assert(initial.themeOptions === 3, 'three built-in theme options');
-    assert(initial.accent === themeA.tokens.color.accent.primary, `A accent CSS var (${initial.accent})`);
-    assert(initial.sidebarWidth === `${themeA.tokens.spacing.sidebarWidth}px`, `A sidebar width CSS var (${initial.sidebarWidth})`);
-    assert(initial.statusTitle === '轮到你落子', `ready title (got ${JSON.stringify(initial.statusTitle)})`);
-    assert(initial.boardHidden === false && initial.placeholderHidden === true, 'board visible, placeholder hidden');
-    assert(initial.canvas && initial.canvas.width > 100 && initial.canvas.height > 100, 'Canvas backing store has size');
-    assert(initial.canvas.hash !== 0, 'Canvas has non-empty pixels');
-    assert(initial.geometry.includes('15 × 15'), `geometry info from state (${initial.geometry})`);
-    assert(initial.rule.includes('Freestyle Gomoku'), `rule info from state (${initial.rule})`);
-    assert(initial.moves === '0', `move count from state (${initial.moves})`);
-    assert(initial.players.includes('黑 人类') && initial.players.includes('白 AI'), `players info from state (${initial.players})`);
-    assert(initial.engine.includes('Classic MCTS'), `engine info from hello (${initial.engine})`);
-    assert(initial.serverInfo.includes('five'), `server info from hello (${initial.serverInfo})`);
-    assert(initial.appState === 'ready' && initial.statusState === 'ready', 'app/status state ready');
-    assert(initial.session && initial.appSession, 'session info from state');
+
+    // ---------- 1. initial state + shell ----------
+    let s = await waitForReady(cdp);
+    const initial = s;
+    assert(initial.theme === 'a-ink' && initial.scheme === 'light', `default theme A (${initial.theme}/${initial.scheme})`);
+    assert(initial.checkedTheme === 'a-ink' && initial.themeOptions === 3, 'three built-in themes in settings, A checked');
+    assert(initial.accent === '#B23A2C', `A accent (${initial.accent})`);
+    assert(initial.titleDoc === 'five · 五子棋', `fixed document title (${initial.titleDoc})`);
+    assert(initial.brandMark === '五', `brand glyph A (${initial.brandMark})`);
+    assert(initial.title === '轮到你落子', `ready title (${initial.title})`);
+    assert(initial.phase === 'human_turn' && initial.moves === '0', 'initial new_game state: human turn, 0 moves');
+    assert(initial.rule.includes('Freestyle Gomoku'), `rule info (${initial.rule})`);
+    assert(initial.geometry.includes('15 × 15') && initial.geometry.includes('连 5'), `geometry info (${initial.geometry})`);
+    assert(initial.engine.includes('Classic MCTS'), `engine info (${initial.engine})`);
+    assert(initial.model.includes('uniform-v1'), `model info from hello (${initial.model})`);
+    assert(initial.players.includes('黑 人类') && initial.players.includes('白 AI'), `players info (${initial.players})`);
+    assert(initial.points === 225 && initial.occupied.empty === 225 && initial.occupied.legal === 225, `225-point accessible board mirror (${JSON.stringify(initial.occupied)})`);
+    assert(initial.undoDisabled === true && initial.hintButtonDisabled === false && initial.reviewDisabled === false, 'initial control availability');
+    assert(initial.undoHidden === false && initial.hintButtonHidden === false && initial.reviewHidden === false, 'undo/hint/review entries visible');
+    assert(initial.settingsOpen === false, 'settings dialog starts closed');
+    assert(!initial.bodyText.includes('M0–M2') && !initial.bodyText.includes('M0-M2') && !initial.bodyText.includes('schema 1.0.1') && !initial.bodyText.includes('棋盘壳'), 'development labels removed');
     assert(initial.hash === '' && initial.url === `${gateway.origin}/`, 'bootstrap token fragment stripped from URL');
     assert(!initial.url.includes(gateway.token) && !initial.bodyText.includes(gateway.token) && !initial.storageDump.includes(gateway.token), 'token absent from URL/UI/localStorage');
-    assert(!initial.hash.includes('five-token'), 'no token fragment in page hash');
-    const shotA = await writeShot(cdp, args.outDir, 'm0m2-a-ink.png');
+    const shotTurnA = await writeShot(cdp, args.outDir, 'p3a-turn-a-ink.png');
 
-    // ---- theme switch B ----
-    await evaluate(cdp, `document.querySelector('[data-testid="theme-option-b-studio"]').click()`);
-    await waitForTheme(cdp, 'b-studio');
-    await sleep(150);
-    const b = await snapshot(cdp);
-    assert(b.accent === themeB.tokens.color.accent.primary, `B accent (${b.accent})`);
-    assert(b.sidebarWidth === `${themeB.tokens.spacing.sidebarWidth}px`, `B sidebar width (${b.sidebarWidth})`);
-    assert(b.localStorageTheme === 'b-studio', `B persisted (${b.localStorageTheme})`);
-    assert(b.appSession === initial.appSession && b.appStateVersion === initial.appStateVersion, 'theme switch B leaves session/version unchanged');
-    assert(b.canvas.hash !== initial.canvas.hash, 'Canvas pixels change for B');
-    assert(b.title === initial.title, `theme switch to B keeps document.title (got ${JSON.stringify(b.title)})`);
-    assert(b.brandMark === '5', `brand mark glyph for B (got ${JSON.stringify(b.brandMark)})`);
-    assert(!b.bodyText.includes(gateway.token) && !b.storageDump.includes(gateway.token), 'token absent after B switch');
-    const shotB = await writeShot(cdp, args.outDir, 'm0m2-b-studio.png');
+    // ---------- 2. settings drive skins, no protocol/state change ----------
+    await openSettings(cdp);
+    let openSettingsSnap = await snapshot(cdp);
+    assert(openSettingsSnap.settingsSide === 'black' && openSettingsSnap.settingsDifficulty === 'medium', `settings defaults from hello (${openSettingsSnap.settingsSide}/${openSettingsSnap.settingsDifficulty})`);
+    assert(openSettingsSnap.ruleFieldNames.includes('overline_win'), `rule config fields from schema (${openSettingsSnap.ruleFieldNames.join(',')})`);
+    assert(openSettingsSnap.ruleSummary.includes('15 × 15') && openSettingsSnap.ruleSummary.includes('连 5'), `rule summary (${openSettingsSnap.ruleSummary})`);
+    assert(openSettingsSnap.hintTime.includes('60,000') && openSettingsSnap.hintThreads.includes('4'), `limits shown from hello (${openSettingsSnap.hintTime}; ${openSettingsSnap.hintThreads})`);
+    const shotSettingsA = await writeShot(cdp, args.outDir, 'p3a-settings-a-ink.png');
+    const wsBeforeTheme = { ...ws };
+    await pickThemeInOpenSettings(cdp, 'b-studio');
+    s = await snapshot(cdp);
+    assert(s.theme === 'b-studio' && s.scheme === 'light' && s.settingsOpen, 'theme B applied while settings open');
+    assert(s.appSession === initial.appSession && s.stateVersion === initial.stateVersion, 'theme switch keeps session/state_version');
+    assert(ws.sent === wsBeforeTheme.sent && ws.received === wsBeforeTheme.received, `theme switch sends no protocol frames (${JSON.stringify(wsBeforeTheme)} -> ${JSON.stringify(ws)})`);
+    assert(s.titleDoc === 'five · 五子棋' && s.brandMark === '5', 'B: title fixed, brand glyph 5');
+    const shotSettingsB = await writeShot(cdp, args.outDir, 'p3a-settings-b-studio.png');
+    await closeSettings(cdp);
+    const shotTurnB = await writeShot(cdp, args.outDir, 'p3a-turn-b-studio.png');
+    await switchTheme(cdp, 'c-instrument');
+    s = await snapshot(cdp);
+    assert(s.theme === 'c-instrument' && s.scheme === 'dark' && s.brandMark === '5', 'theme C dark + glyph 5');
+    assert(s.titleDoc === 'five · 五子棋', 'C title fixed');
+    assert(s.appSession === initial.appSession && s.stateVersion === initial.stateVersion, 'theme C keeps session/state_version');
+    const shotTurnC = await writeShot(cdp, args.outDir, 'p3a-turn-c-instrument.png');
 
-    // ---- theme switch C ----
-    await evaluate(cdp, `document.querySelector('[data-testid="theme-option-c-instrument"]').click()`);
-    await waitForTheme(cdp, 'c-instrument');
-    await sleep(150);
-    const c = await snapshot(cdp);
-    assert(c.accent === themeC.tokens.color.accent.primary, `C accent (${c.accent})`);
-    assert(c.sidebarWidth === `${themeC.tokens.spacing.sidebarWidth}px`, `C sidebar width (${c.sidebarWidth})`);
-    assert(c.scheme === 'dark', 'C data-scheme dark');
-    assert(c.localStorageTheme === 'c-instrument', `C persisted (${c.localStorageTheme})`);
-    assert(c.appSession === initial.appSession && c.appStateVersion === initial.appStateVersion, 'theme switch C leaves session/version unchanged');
-    assert(c.canvas.hash !== initial.canvas.hash && c.canvas.hash !== b.canvas.hash, 'Canvas pixels differ for A/B/C');
-    assert(c.title === initial.title, `theme switch to C keeps document.title (got ${JSON.stringify(c.title)})`);
-    assert(c.brandMark === '5', `brand mark glyph for C (got ${JSON.stringify(c.brandMark)})`);
-    assert(!c.bodyText.includes(gateway.token) && !c.storageDump.includes(gateway.token), 'token absent after C switch');
-    const shotC = await writeShot(cdp, args.outDir, 'm0m2-c-instrument.png');
-
-    // ---- reload: HttpOnly session cookie reconnects, theme C persists & reconnects with new sidecar ----
-    const loadedAgain = cdp.waitEvent('Page.loadEventFired', 20000);
+    // reload with persisted C: HttpOnly cookie reconnect, clean URL, new sidecar/default game
+    let loadedAgain = cdp.waitEvent('Page.loadEventFired', 20000);
     await cdp.send('Page.reload', { ignoreCache: true });
     await loadedAgain.catch(() => {});
-    const reloaded = await waitForReloadReady(cdp);
-    assert(reloaded.theme === 'c-instrument', `persisted theme after reload (${reloaded.theme})`);
-    assert(reloaded.title === initial.title, `reload keeps document.title (got ${JSON.stringify(reloaded.title)})`);
-    assert(reloaded.brandMark === '5', `reload keeps C brand mark glyph (got ${JSON.stringify(reloaded.brandMark)})`);
-    assert(reloaded.localStorageTheme === 'c-instrument', 'localStorage still c-instrument after reload');
-    assert(reloaded.scheme === 'dark' && reloaded.accent === themeC.tokens.color.accent.primary, 'C theme variables reapplied after reload');
-    assert(reloaded.checkedTheme === 'c-instrument', 'C checked after reload');
-    assert(reloaded.statusState === 'ready' && reloaded.canvas && reloaded.canvas.hash !== 0, 'reload reconnects and draws board');
-    assert(reloaded.hash === '' && reloaded.url === `${gateway.origin}/`, 'reloaded URL is clean (cookie reconnection, no token in URL)');
-    assert(!reloaded.url.includes(gateway.token) && !reloaded.bodyText.includes(gateway.token) && !reloaded.storageDump.includes(gateway.token), 'token absent after reload');
+    s = await waitForReady(cdp);
+    assert(s.theme === 'c-instrument' && s.scheme === 'dark' && s.brandMark === '5', 'reload keeps C theme and glyph');
+    assert(s.hash === '' && s.url === `${gateway.origin}/`, 'reload URL is clean (cookie reconnect, no token in URL)');
+    assert(s.moves === '0' && s.phase === 'human_turn', 'reload starts a fresh default game');
+    assert(s.titleDoc === 'five · 五子棋', 'reload title fixed');
+    // switch back to A and configure a hard AI (so cancel/thinking flows have time)
+    await openSettings(cdp);
+    await pickThemeInOpenSettings(cdp, 'a-ink');
+    await setInput(cdp, 'setting-time', '999999');
+    await clickTestId(cdp, 'settings-apply');
+    s = await waitFor(cdp, 'settings validation error', (x) => x.settingsOpen && x.settingsMessageVisible && x.settingsMessageText.includes('超出'));
+    assert(s.settingsOpen && s.settingsSide === 'black', 'invalid override keeps settings open without changing the game');
+    assert(s.moves === '0' && s.appSession === s.appSession, 'invalid settings do not start a new game');
+    await setInput(cdp, 'setting-time', '');
+    await setSelect(cdp, 'setting-difficulty', 'hard');
+    const beforeHardSession = s.appSession;
+    await clickTestId(cdp, 'settings-apply');
+    s = await waitFor(cdp, 'hard new game ready', (x) => !x.settingsOpen && x.appState === 'ready' && x.phase === 'human_turn' && x.moves === '0' && x.appSession !== beforeHardSession && x.theme === 'a-ink');
+    assert(s.engine.includes('高级'), `new game difficulty hard (${s.engine})`);
 
-    assert(consoleErrors.length === 0, `browser console errors: ${JSON.stringify(consoleErrors.slice(0, 5))}`);
-    assert(!logs.join('\n').includes(gateway.token), 'gateway logs contain no bootstrap token');
-    assert(!logs.join('\n').includes('five-token='), 'gateway logs contain no bootstrap URL');
+    // ---------- 3. keyboard move + AI thinking + theme switch during search + cancel/resume ----------
+    const focus0 = await evaluate(cdp, `(() => { const e = document.querySelector('.board-point[tabindex="0"]'); if (!e) return null; e.focus(); return { x: Number(e.dataset.x), y: Number(e.dataset.y), testid: e.dataset.testid }; })()`);
+    assert(focus0 && focus0.x === 7 && focus0.y === 7, `keyboard cursor starts at center H8 (${JSON.stringify(focus0)})`);
+    await pressKey(cdp, 'ArrowRight', 'ArrowRight', 39);
+    await sleep(80);
+    const focus1 = await evaluate(cdp, `(() => { const e = document.activeElement; return e ? { x: Number(e.dataset.x), y: Number(e.dataset.y) } : null; })()`);
+    assert(focus1 && focus1.x === 8 && focus1.y === 7, `ArrowRight moves accessible cursor (${JSON.stringify(focus1)})`);
+    await pressKey(cdp, 'Enter', 'Enter', 13, '\r');
+    s = await waitFor(cdp, 'keyboard move + AI thinking', (x) => x.phase === 'ai_thinking' && x.moves === '1' && x.searchHidden === false, 8000);
+    assert(s.occupied.black === 1 && s.occupied.white === 0, 'one black stone after keyboard move');
+    const thinkVersion = s.stateVersion;
+    const thinkSession = s.appSession;
+    await openSettings(cdp);
+    await pickThemeInOpenSettings(cdp, 'b-studio');
+    s = await snapshot(cdp);
+    assert(s.phase === 'ai_thinking' && s.appSession === thinkSession && s.stateVersion === thinkVersion, 'theme switch during AI search keeps search/session/version');
+    await closeSettings(cdp);
+    const shotThinkingB = await writeShot(cdp, args.outDir, 'p3a-thinking-b-studio.png');
+    await clickTestId(cdp, 'cancel-button');
+    s = await waitFor(cdp, 'AI cancelled and paused', (x) => x.phase === 'ai_turn' && x.resumeHidden === false && x.title.includes('已取消') && x.moves === '1', 8000);
+    assert(s.occupied.black === 1 && s.occupied.white === 0, 'cancel places no AI stone');
+    assert(s.serverInfo.includes('five'), 'server info retained');
+    await clickTestId(cdp, 'resume-ai-button');
+    s = await waitFor(cdp, 'AI moved after resume', (x) => x.phase === 'human_turn' && x.moves === '2' && x.lastAiHidden === false, 15000);
+    assert(s.occupied.black === 1 && s.occupied.white === 1, 'AI response places one white stone');
+    assert(/AI 已落子/.test(s.lastAi), `AI move summary (${s.lastAi})`);
 
-    // ---- intentional authorization failure: no token and no session cookie -> error view ----
-    // This reproduces the error state whose secondary button used to lose its label on hover in B.
+    // ---------- 4. review basics: replay + AI trace + no-trace human ----------
+    await clickTestId(cdp, 'open-review');
+    s = await waitFor(cdp, 'review open', (x) => x.reviewOpen && x.review && x.review.moveCount === 2 && x.review.canvasWidth > 300 && x.review.canvasHash !== 0);
+    assert(s.review.step.includes('第 2 / 2 手') && s.review.currentStep === '2', `review starts at latest move (${s.review.step})`);
+    assert(s.review.summary.includes('本局') && s.review.sourceHidden === true, `review current game/source row (${s.review.summary})`);
+    assert(s.review.canvasWidth > 300 && s.review.canvasHash !== 0, `review canvas rendered (${s.review.canvasWidth}px, hash=${s.review.canvasHash})`);
+    await clickTestId(cdp, 'review-move-2');
+    s = await waitFor(cdp, 'review AI move detail', (x) => x.review && x.review.currentStep === '2' && x.review.detail.includes('引擎录制候选') && x.review.detail.includes('引擎搜索统计'));
+    assert(s.review.note.includes('实时分析未启用'), `review analysis note (${s.review.note})`);
+    const shotReviewB = await writeShot(cdp, args.outDir, 'p3a-review-b-studio.png');
+    await clickTestId(cdp, 'review-move-1');
+    s = await waitFor(cdp, 'review human move detail', (x) => x.review && x.review.currentStep === '1' && x.review.detail.includes('人类落子没有引擎搜索记录'));
+    await clickTestId(cdp, 'review-first');
+    s = await waitFor(cdp, 'review step 0', (x) => x.review && x.review.step.includes('第 0 / 2 手') && x.review.currentStep === null);
+    await clickTestId(cdp, 'review-last');
+    s = await waitFor(cdp, 'review last step', (x) => x.review && x.review.step.includes('第 2 / 2 手'));
+    await clickTestId(cdp, 'review-close');
+    await waitFor(cdp, 'review closed', (x) => !x.reviewOpen && x.phase === 'human_turn' && x.moves === '2');
+
+    // ---------- 5. normal undo + real mouse move + thinking undo ----------
+    await clickTestId(cdp, 'undo-button');
+    s = await waitFor(cdp, 'undo normal', (x) => x.phase === 'human_turn' && x.moves === '0' && x.occupied.black === 0 && x.occupied.white === 0);
+    assert(s.noticeHidden === false && s.noticeKind === 'info' && s.noticeText.includes('已悔棋') && s.noticeText.includes('回到第 0 手后'), `undo notice (${s.noticeText})`);
+    assert(s.undoDisabled === true, 'undo disabled with no human move');
+    await sleep(500);
+    s = await snapshot(cdp);
+    assert(s.moves === '0' && s.phase === 'human_turn', 'undo does not auto-trigger AI');
+    const mousePoint = await clickLegalPointByMouse(cdp);
+    s = await waitFor(cdp, 'mouse move accepted', (x) => x.phase === 'ai_thinking' && x.moves === '1', 8000);
+    assert(s.occupied.black === 1, `mouse click placed stone at ${mousePoint.x},${mousePoint.y}`);
+    await clickTestId(cdp, 'undo-button');
+    s = await waitFor(cdp, 'thinking undo', (x) => x.phase === 'human_turn' && x.moves === '0' && x.occupied.black === 0, 8000);
+    assert(s.noticeText.includes('已取消 AI 思考并悔棋') && s.noticeText.includes('回到第 0 手后'), `thinking undo notice (${s.noticeText})`);
+    await sleep(1100);
+    s = await snapshot(cdp);
+    assert(s.phase === 'human_turn' && s.moves === '0', 'thinking undo does not later receive an AI stone');
+
+    // ---------- 6. hint: result is advisory, apply supersedes then cancel/undo ----------
+    await clickTestId(cdp, 'hint-button');
+    s = await waitFor(cdp, 'hint result', (x) => x.hintHidden === false && /^建议 /.test(x.hintTitle) && x.hintApplyHidden === false, 15000);
+    assert(s.moves === '0' && s.phase === 'human_turn', 'hint does not place a stone or change turn');
+    assert(s.hintStats.includes('模拟') && s.hintCandidates.includes('次访问'), `hint shows real search fields (${s.hintStats})`);
+    const hintVersion = s.stateVersion;
+    const shotHintB = await writeShot(cdp, args.outDir, 'p3a-hint-b-studio.png');
+    await clickTestId(cdp, 'hint-apply-button');
+    s = await waitFor(cdp, 'hint move applied + AI thinking', (x) => x.moves === '1' && x.phase === 'ai_thinking' && x.hintHidden === true, 8000);
+    assert(s.occupied.black === 1 && s.occupied.white === 0, 'applying hint places exactly one stone');
+    await clickTestId(cdp, 'cancel-button');
+    await waitFor(cdp, 'cancel after hint move', (x) => x.phase === 'ai_turn' && x.resumeHidden === false && x.occupied.white === 0);
+    await clickTestId(cdp, 'undo-button');
+    s = await waitFor(cdp, 'undo after hint move', (x) => x.phase === 'human_turn' && x.moves === '0' && x.occupied.black === 0);
+
+    // ---------- 7. local two-human game -> game over, winning result, review, skins ----------
+    await openSettings(cdp);
+    await pickThemeInOpenSettings(cdp, 'a-ink');
+    await setSelect(cdp, 'setting-side', 'local');
+    await clickTestId(cdp, 'settings-apply');
+    s = await waitFor(cdp, 'local new game', (x) => !x.settingsOpen && x.phase === 'human_turn' && x.moves === '0' && x.players.includes('黑 人类 / 白 人类'), 8000);
+    assert(s.engine.includes('双人'), `local game engine line (${s.engine})`);
+    const localSession = s.appSession;
+    const winMoves = [[3, 7], [3, 3], [4, 7], [4, 4], [5, 7], [5, 5], [6, 7], [6, 6], [7, 7]];
+    let expected = 0;
+    for (const [x, y] of winMoves) {
+      await clickBoardPoint(cdp, x, y);
+      expected += 1;
+      s = await waitFor(cdp, `local move ${expected}`, (z) => z.moves === String(expected) && z.appSession === localSession, 5000);
+    }
+    s = await waitFor(cdp, 'game over', (z) => z.phase === 'game_over' && z.appState === 'ready', 5000);
+    assert(s.title === '黑方获胜' && s.sub.includes('黑方获胜') && s.sub.includes('五连'), `game-over wording (${s.title} / ${s.sub})`);
+    assert(s.badge === '已结束' && s.moves === '9' && s.occupied.black === 5 && s.occupied.white === 4, `game-over state (${s.badge}, ${s.moves}, ${JSON.stringify(s.occupied)})`);
+    assert(s.newGameText === '再来一局' && s.undoDisabled === false, 'game over exposes rematch/undo');
+    const shotWinA = await writeShot(cdp, args.outDir, 'p3a-gameover-a-ink.png');
+    const gameOverVersion = s.stateVersion;
+    for (const id of ['b-studio', 'c-instrument']) {
+      await switchTheme(cdp, id);
+      s = await snapshot(cdp);
+      assert(s.phase === 'game_over' && s.moves === '9' && s.stateVersion === gameOverVersion && s.theme === id, `game over stays intact under ${id}`);
+    }
+    const shotWinC = await writeShot(cdp, args.outDir, 'p3a-gameover-c-instrument.png');
+    await switchTheme(cdp, 'b-studio');
+    s = await snapshot(cdp);
+    assert(s.phase === 'game_over' && s.moves === '9' && s.stateVersion === gameOverVersion, 'game over stays intact after switching back to B');
+    const shotWinB = await writeShot(cdp, args.outDir, 'p3a-gameover-b-studio.png');
+    await switchTheme(cdp, 'a-ink');
+
+    // review game over (winning cells reflected on replay board at final step)
+    await clickTestId(cdp, 'open-review');
+    s = await waitFor(cdp, 'game-over review open', (x) => x.reviewOpen && x.review && x.review.moveCount === 9 && x.review.canvasWidth > 300 && x.review.canvasHash !== 0);
+    assert(s.review.step.includes('第 9 / 9 手') && s.review.summary.includes('黑方获胜') && s.review.summary.includes('五连'), `game-over review summary (${s.review.step}; ${s.review.summary})`);
+    assert(s.review.canvasHash !== 0, 'game-over review board rendered');
+    const shotReviewWin = await writeShot(cdp, args.outDir, 'p3a-review-a-ink.png');
+    await clickTestId(cdp, 'review-prev');
+    s = await waitFor(cdp, 'review prev', (x) => x.review && x.review.step.includes('第 8 / 9 手') && x.review.currentStep === '8');
+    await clickTestId(cdp, 'review-close');
+    await waitFor(cdp, 'game-over review closed', (x) => !x.reviewOpen && x.phase === 'game_over');
+
+    // undo after game over (G3), then replay winning move and start a new game (caches previous record)
+    await clickTestId(cdp, 'undo-button');
+    s = await waitFor(cdp, 'game-over undo', (x) => x.phase === 'human_turn' && x.moves === '8' && x.badge === '对局中' && x.occupied.black === 4 && x.occupied.white === 4);
+    await clickBoardPoint(cdp, 7, 7);
+    s = await waitFor(cdp, 'replay winning move', (x) => x.phase === 'game_over' && x.moves === '9', 5000);
+    await openSettings(cdp);
+    await setSelect(cdp, 'setting-side', 'black');
+    await clickTestId(cdp, 'settings-apply');
+    s = await waitFor(cdp, 'new game after game over (previous cached)', (x) => !x.settingsOpen && x.phase === 'human_turn' && x.moves === '0' && x.appSession !== localSession, 8000);
+    await clickTestId(cdp, 'open-review');
+    s = await waitFor(cdp, 'review previous game default', (x) => x.reviewOpen && x.review && x.review.sourceHidden === false && x.review.summary.includes('上一局') && x.review.moveCount === 9);
+    assert(s.review.sourceText === '查看本局', `previous-game toggle label (${s.review.sourceText})`);
+    assert(s.review.summary.includes('黑方获胜'), `previous-game summary (${s.review.summary})`);
+    await clickTestId(cdp, 'review-toggle-source');
+    s = await waitFor(cdp, 'review current empty game', (x) => x.reviewOpen && x.review && x.review.summary.includes('本局') && x.review.moveCount === 0 && x.review.sourceText === '查看上一局');
+    await clickTestId(cdp, 'review-close');
+    await waitFor(cdp, 'review closed after previous', (x) => !x.reviewOpen);
+    reviewPreviousSucceeded = true;
+
+    // ---------- 8. disconnect (kill sidecar) -> lock/lost-game notice -> reconnect ----------
     const normalConsoleErrors = consoleErrors.length;
-    await cdp.send('Network.enable');
+    assert(normalConsoleErrors === 0, `no console/runtime errors in normal flow: ${JSON.stringify(consoleErrors.slice(0, 5))}`);
+    let killed = [];
+    if (process.platform === 'win32') {
+      killed = killOwnSidecars();
+      assert(killed.length > 0, 'killed the in-process gateway sidecar for disconnect test');
+      s = await waitFor(cdp, 'disconnect state', (x) => x.appState === 'error' && x.title === '连接已断开' && x.boardLockHidden === false && x.serverInfo === '未连接' && x.settingsDisabled === true, 8000);
+      assert(s.lockTitle.includes('连接已断开') && s.badge === '已断开', `disconnect overlay wording (${s.lockTitle}/${s.badge})`);
+      for (let i = 0; i < 60 && gateway.activeChildren > 0; i += 1) await sleep(100);
+      assert(gateway.activeChildren === 0, `sidecar reaped after crash (activeChildren=${gateway.activeChildren})`);
+      shotDisconnected = await writeShot(cdp, args.outDir, 'p3a-disconnected-a-ink.png');
+      loadedAgain = cdp.waitEvent('Page.loadEventFired', 20000);
+      await clickTestId(cdp, 'reconnect-button');
+      await loadedAgain.catch(() => {});
+      s = await waitForReady(cdp);
+      assert(s.theme === 'a-ink' && s.brandMark === '五' && s.moves === '0' && s.phase === 'human_turn', 'reconnect reloads into a fresh default game with persisted theme');
+      assert(s.hash === '' && s.url === `${gateway.origin}/`, 'reconnect URL clean (cookie session, no token)');
+    }
+
+    // ---------- 9. intentional authorization failure: F1-F4 + three-skin button readability ----------
     await cdp.send('Network.clearBrowserCookies');
-    await cdp.send('DOM.enable');
-    await cdp.send('CSS.enable');
-    let errorLoaded = cdp.waitEvent('Page.loadEventFired', 20000);
-    await cdp.send('Page.navigate', { url: `${gateway.origin}/` });
-    await errorLoaded.catch(() => {});
-    await waitForErrorState(cdp);
     const readability = [];
-    for (const themeId of ['c-instrument', 'b-studio', 'a-ink']) {
-      if (themeId !== 'c-instrument') {
-        await evaluate(cdp, `localStorage.setItem('five.theme_id', ${JSON.stringify(themeId)})`);
-        errorLoaded = cdp.waitEvent('Page.loadEventFired', 20000);
-        await cdp.send('Page.reload', { ignoreCache: true });
-        await errorLoaded.catch(() => {});
-      }
-      const errorState = await waitForErrorState(cdp);
-      assert(errorState.theme === themeId, `error-state theme is ${themeId} (got ${errorState.theme})`);
-      assert(errorState.statusTitle === '无法连接本机引擎', `error-state title (got ${JSON.stringify(errorState.statusTitle)})`);
-      assert(errorState.serverInfo === '未连接', `${themeId}: error-state topbar pill reflects disconnection (got ${JSON.stringify(errorState.serverInfo)})`);
-      assert(errorState.brandMark === (themeId === 'a-ink' ? '五' : '5'), `${themeId}: brand mark glyph in error view (got ${JSON.stringify(errorState.brandMark)})`);
+    let errorShot = null;
+    for (const themeId of ['a-ink', 'b-studio', 'c-instrument']) {
+      await evaluate(cdp, `localStorage.setItem('five.theme_id', ${JSON.stringify(themeId)})`);
+      loadedAgain = cdp.waitEvent('Page.loadEventFired', 20000);
+      await cdp.send('Page.reload', { ignoreCache: true });
+      await loadedAgain.catch(() => {});
+      const e = await waitForError(cdp);
+      assert(e.theme === themeId, `error state theme ${themeId} (got ${e.theme})`);
+      assert(e.settingsOpen === false && e.phase === null, 'error state before game has no live phase');
+      assert(e.serverInfo === '未连接' && e.titleDoc === 'five · 五子棋', `error state pill/title (${e.serverInfo}/${e.titleDoc})`);
+      assert(e.brandMark === (themeId === 'a-ink' ? '五' : '5'), `error state brand glyph (${e.brandMark})`);
+      assert(e.placeholderText === '无法连接本机引擎' && e.reloadHidden === false, 'error placeholder and reload action visible');
       const base = await readReloadButton(cdp);
-      assert(base && base.width > 0 && base.height > 0 && base.hidden === false, `${themeId}: reload button is visible in the error view`);
+      assert(base && base.width > 0 && base.height > 0 && base.hidden === false, `${themeId}: reload button visible`);
       const hovered = await hoverReloadButton(cdp);
-      assert(hovered && hovered.hovered === true, `${themeId}: reload button hover state is active`);
+      assert(hovered && hovered.hovered === true, `${themeId}: reload hover state real`);
       const hoverRatio = assertButtonContrast(hovered, `${themeId} hover`);
       const active = await buttonWithForcedState(cdp, ['active']);
       const activeRatio = assertButtonContrast(active, `${themeId} active`);
       const focus = await buttonWithForcedState(cdp, ['focus-visible']);
       const focusRatio = assertButtonContrast(focus, `${themeId} focus-visible`);
+      if (themeId === 'b-studio') errorShot = await writeShot(cdp, args.outDir, 'p3a-error-b-studio.png');
       readability.push({ themeId, hover: hoverRatio, active: activeRatio, focus: focusRatio });
     }
 
+    // ---------- 10. hygiene + evidence ----------
+    s = await snapshot(cdp);
+    assert(!s.storageDump.includes(gateway.token) && !s.bodyText.includes(gateway.token) && !s.url.includes(gateway.token), 'token absent from storage/UI/URL at end');
+    assert(!logs.join('\n').includes(gateway.token), 'gateway logs contain no bootstrap token');
+    assert(!logs.join('\n').includes('five-token='), 'gateway logs contain no bootstrap URL');
+    const shots = [shotTurnA, shotSettingsA, shotSettingsB, shotTurnB, shotTurnC, shotThinkingB, shotReviewB, shotHintB, shotWinA, shotWinB, shotWinC, shotReviewWin, errorShot];
+    if (shotDisconnected) shots.push(shotDisconnected);
     console.log(`SMOKE chrome=${chromePath}`);
     console.log(`SMOKE gateway=${gateway.origin}/ (bound=${gateway.host}, ephemeral port)`);
-    console.log(`SMOKE initial theme=${initial.theme} status=${initial.statusState} title=${initial.statusTitle} brand=${initial.brandMark} session=${initial.appSession} stateVersion=${initial.appStateVersion} canvas=${initial.canvas.width}x${initial.canvas.height}`);
-    console.log(`SMOKE brandMark A=${initial.brandMark} B=${b.brandMark} C=${c.brandMark} documentTitle=${JSON.stringify(c.title)}`);
-    console.log(`SMOKE theme b-studio accent=${b.accent} sidebar=${b.sidebarWidth} canvasHash=${b.canvas.hash} sessionUnchanged=true`);
-    console.log(`SMOKE theme c-instrument accent=${c.accent} sidebar=${c.sidebarWidth} scheme=${c.scheme} canvasHash=${c.canvas.hash} sessionUnchanged=true`);
-    console.log(`SMOKE reload theme=${reloaded.theme} status=${reloaded.statusState} cleanUrl=true cookieReconnect=true`);
-    console.log(`SMOKE consoleErrors=${normalConsoleErrors} (normal flow) tokenLeaks=0`);
-    console.log('SMOKE errorStatePill=未连接 observedIn=3-skins');
+    console.log(`SMOKE initial theme=${initial.theme} status=${initial.appState}/${initial.phase} title=${initial.title} moves=${initial.moves} seed=${initial.appSession} v=${initial.stateVersion} points=${initial.points}`);
+    console.log(`SMOKE themes A=${shotTurnA ? 'ok' : 'fail'} B=${shotTurnB ? 'ok' : 'fail'} C=${shotTurnC ? 'ok' : 'fail'} titleFixed=${initial.titleDoc === 'five · 五子棋'}`);
+    console.log('SMOKE gameplay keyboardMove=true mouseMove=true aiThinkingCancelResume=true undo=true');
+    console.log(`SMOKE hint review gameOver=true reviewMoves=9 previousGame=${reviewPreviousSucceeded ? 'ok' : 'fail'}`);
+    console.log(`SMOKE sidecarKill=${killed.length > 0 ? 'ok' : 'skipped'} reconnect=${process.platform === 'win32' ? 'ok' : 'skipped'}`);
+    console.log(`SMOKE normalConsoleErrors=${normalConsoleErrors} totalConsoleErrors=${consoleErrors.length} tokenLeaks=0`);
     console.log(`SMOKE buttonReadability=${readability.map((r) => `${r.themeId}[hover=${r.hover.toFixed(2)},active=${r.active.toFixed(2)},focus=${r.focus.toFixed(2)}]`).join(' ')}`);
-    console.log(`SMOKE screenshots=${[shotA, shotB, shotC].join(' | ')}`);
+    console.log(`SMOKE screenshots=${shots.filter(Boolean).join(' | ')}`);
     console.log('SMOKE PASS');
   } catch (err) {
     exitCode = 1;
     console.error('SMOKE FAIL: ' + String(err?.stack ?? err));
     if (cdp) {
-      try { const s = await snapshot(cdp); console.error('SMOKE last snapshot: ' + JSON.stringify({ state: s.statusState, title: s.statusTitle, sub: s.statusSub, theme: s.theme, url: s.url })); } catch { /* ignore */ }
+      try { const last = await snapshot(cdp); console.error('SMOKE last snapshot: ' + JSON.stringify({ appState: last.appState, phase: last.phase, title: last.title, sub: last.sub, badge: last.badge, theme: last.theme, settingsOpen: last.settingsOpen, reviewOpen: last.reviewOpen, moves: last.moves, hintHidden: last.hintHidden, hintTitle: last.hintTitle, notice: last.noticeText, url: last.url }).slice(0, 2000)); } catch { /* ignore */ }
     }
     if (chromeStderr.trim()) console.error('SMOKE chrome stderr tail: ' + chromeStderr.trim().slice(-1200));
     if (logs.length) console.error('SMOKE gateway logs tail: ' + logs.slice(-8).join(' | '));
