@@ -6,11 +6,14 @@
 // `moves[i].root_visits = [[action_index, visits], ...]` with
 // `moves[i].trace_scope = "full_root"` (and a record-level `trace_scope`),
 // while keeping the P2 training-compatible field names
-// `visits/root_value/simulations` (visits mirrors root_visits because
-// max_candidates is fixed to the full action space 225). `elapsed_ms` is
-// omitted by default so identical seed/options/created-at produce
-// byte-identical games.jsonl and samples.jsonl; pass --emit-timing to include
-// real engine timing (non-reproducible bytes).
+// `visits/root_value/simulations`. `visits` keeps the P2 candidate semantics
+// (visits descending, action_index ascending, at most max_candidates); because
+// max_candidates is fixed to the full action space 225 its SET equals the
+// full-root support, but its ORDER follows the candidate rule rather than
+// action_index order. `elapsed_ms` is omitted by default so identical
+// seed/options/created-at produce byte-identical games.jsonl and
+// samples.jsonl; pass --emit-timing to include real engine timing
+// (non-reproducible bytes).
 //
 // Rules/terminal checks are delegated to five::core::RuleSet; every generated
 // record is replayed with five::core::replay_game_record before it is written.
@@ -160,10 +163,87 @@ std::vector<std::pair<std::uint32_t, double>> normalized_policy(
 
 struct MoveTrace {
     std::vector<std::pair<std::uint32_t, std::uint64_t>> root_visits;
+    std::vector<std::pair<std::uint32_t, std::uint64_t>> candidate_visits;
     std::optional<double> root_value;
     std::uint64_t simulations = 0;
     std::uint64_t elapsed_ms = 0;
 };
+
+// A1 v0.4: root_visits is the complete sparse root table ordered by strictly
+// ascending action_index. visits keeps the P2 candidate order (visits
+// descending, then action_index ascending) and is at most max_candidates long.
+void check_root_visits(const std::vector<std::pair<std::uint32_t, std::uint64_t>>& visits) {
+    if (visits.empty()) throw std::runtime_error("root_visits is empty");
+    for (std::size_t i = 0; i < visits.size(); ++i) {
+        if (visits[i].first >= kActionSpace) throw std::runtime_error("root_visits action_index out of range");
+        if (visits[i].second == 0) throw std::runtime_error("root_visits contains a zero count");
+        if (i > 0 && !(visits[i - 1].first < visits[i].first)) {
+            throw std::runtime_error("root_visits is not strictly ascending by action_index");
+        }
+    }
+}
+
+void check_candidate_visits(const std::vector<std::pair<std::uint32_t, std::uint64_t>>& candidates,
+                            std::size_t max_candidates) {
+    if (candidates.empty()) throw std::runtime_error("visits is empty");
+    if (candidates.size() > max_candidates) throw std::runtime_error("visits exceeds max_candidates");
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+        if (candidates[i].second == 0) throw std::runtime_error("visits contains a zero count");
+        if (i > 0) {
+            const auto& prev = candidates[i - 1];
+            const auto& cur = candidates[i];
+            const bool ordered = prev.second > cur.second ||
+                                 (prev.second == cur.second && prev.first < cur.first);
+            if (!ordered) {
+                throw std::runtime_error("visits is not in P2 candidate order (visits desc, action_index asc)");
+            }
+        }
+    }
+}
+
+void check_visits_subset(const std::vector<std::pair<std::uint32_t, std::uint64_t>>& root_visits,
+                         const std::vector<std::pair<std::uint32_t, std::uint64_t>>& candidates) {
+    for (const auto& [index, count] : candidates) {
+        const auto it = std::lower_bound(root_visits.begin(), root_visits.end(), index,
+                                         [](const auto& pair, std::uint32_t value) { return pair.first < value; });
+        if (it == root_visits.end() || it->first != index || it->second != count) {
+            throw std::runtime_error("visits is not a same-count subset of root_visits");
+        }
+    }
+}
+
+// Fixed witness for the two different orderings: root order is action_index
+// ascending, candidate order is visits descending then action_index ascending.
+// Keeps the CTest smoke fast while still failing if either ordering regresses.
+void self_test_trace_orders() {
+    const std::vector<std::pair<std::uint32_t, std::uint64_t>> root = {
+        {0, 1}, {1, 4}, {2, 2}, {3, 4}, {4, 3}};
+    check_root_visits(root);
+    std::vector<std::pair<std::uint32_t, std::uint64_t>> candidates = root;
+    std::sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) {
+        if (a.second != b.second) return a.second > b.second;
+        return a.first < b.first;
+    });
+    check_candidate_visits(candidates, 5);
+    check_visits_subset(root, candidates);
+    const std::uint32_t expected[5] = {1, 3, 4, 2, 0};
+    if (candidates.size() != 5) throw std::runtime_error("self test: candidate size");
+    for (std::size_t i = 0; i < 5; ++i) {
+        if (candidates[i].first != expected[i]) {
+            throw std::runtime_error("self test: candidate order must be visits desc, action_index asc");
+        }
+    }
+    candidates.resize(3);
+    check_candidate_visits(candidates, 3);
+    check_visits_subset(root, candidates);
+    bool rejected = false;
+    try {
+        check_candidate_visits(root, 5);
+    } catch (const std::runtime_error&) {
+        rejected = true;
+    }
+    if (!rejected) throw std::runtime_error("self test: unsorted visits were not rejected");
+}
 
 struct SampleData {
     std::uint32_t ply = 0;
@@ -294,11 +374,15 @@ GameOut generate_game(const five::core::RuleSet& rules, const Options& options, 
         }
         std::sort(root_visits.begin(), root_visits.end(),
                   [](const auto& a, const auto& b) { return a.first < b.first; });
-        for (std::size_t i = 1; i < root_visits.size(); ++i) {
-            if (root_visits[i].first == root_visits[i - 1].first) {
-                throw std::runtime_error("duplicate action index in root visits");
-            }
-        }
+        check_root_visits(root_visits);
+        std::vector<std::pair<std::uint32_t, std::uint64_t>> candidate_visits = root_visits;
+        std::sort(candidate_visits.begin(), candidate_visits.end(), [](const auto& a, const auto& b) {
+            if (a.second != b.second) return a.second > b.second;
+            return a.first < b.first;
+        });
+        if (candidate_visits.size() > config.max_candidates) candidate_visits.resize(config.max_candidates);
+        check_candidate_visits(candidate_visits, config.max_candidates);
+        check_visits_subset(root_visits, candidate_visits);
         std::uint64_t visit_sum = 0;
         for (const auto& [index, count] : root_visits) {
             (void)index;
@@ -354,6 +438,7 @@ GameOut generate_game(const five::core::RuleSet& rules, const Options& options, 
                                 : std::nullopt;
         MoveTrace trace;
         trace.root_visits = root_visits;
+        trace.candidate_visits = std::move(candidate_visits);
         if (search.root_value.has_value()) trace.root_value = static_cast<double>(*search.root_value);
         trace.simulations = search.stats.simulations;
         trace.elapsed_ms = search.stats.elapsed_ms;
@@ -416,8 +501,11 @@ GameOut generate_game(const five::core::RuleSet& rules, const Options& options, 
     if (move_array.size() != traces.size()) throw std::runtime_error("move/trace size mismatch");
     for (std::size_t i = 0; i < traces.size(); ++i) {
         JsonObject& entry = move_array[i].as_object();
+        check_root_visits(traces[i].root_visits);
+        check_candidate_visits(traces[i].candidate_visits, kActionSpace);
+        check_visits_subset(traces[i].root_visits, traces[i].candidate_visits);
         entry["root_visits"] = pair_u64_json(traces[i].root_visits);
-        entry["visits"] = pair_u64_json(traces[i].root_visits);
+        entry["visits"] = pair_u64_json(traces[i].candidate_visits);
         entry["trace_scope"] = Json("full_root");
         if (traces[i].root_value.has_value()) entry["root_value"] = Json(*traces[i].root_value);
         entry["simulations"] = Json(traces[i].simulations);
@@ -440,6 +528,7 @@ void write_binary_file(const std::filesystem::path& path, const std::string& con
 }
 
 int run(const Options& options) {
+    self_test_trace_orders();
     auto rules = make_ruleset();
     auto* engine_registration = five::search::EngineRegistry::builtin().find("classic-mcts");
     if (engine_registration == nullptr || !engine_registration->factory) {
@@ -591,18 +680,21 @@ int run(const Options& options) {
     manifest["license"] = Json("internal-research");
     manifest["notes"] = Json(
         "P4A A1 offline teacher dataset from C++ RuleSet + ClassicMctsEngine (tactical rollout default). "
-        "Every move (both sides) has full root_visits; P2 candidate-trace field names visits/root_value/simulations "
-        "are preserved, elapsed_ms is omitted unless --emit-timing. Replay is verified with core::replay_game_record.");
+        "Every move (both sides) has full root_visits ordered by action_index; the P2 candidate field visits keeps "
+        "visits-desc/action_index-asc order, root_value/simulations are preserved, elapsed_ms is omitted unless "
+        "--emit-timing. Replay is verified with core::replay_game_record.");
     {
+        // Exactly the seven fixed keys of the AI v0.4 trace_contract (all
+        // const in dataset-manifest.schema.json; additional keys are allowed
+        // by the schema, but the frozen contract is these seven declarations).
         JsonObject trace;
-        trace["version"] = Json("p4a-a1-v1");
-        trace["trace_scope"] = Json("full_root");
-        trace["root_visits_field"] = Json("moves[i].root_visits");
-        trace["visits_field"] = Json("moves[i].visits");
-        trace["visits_semantics"] =
-            Json("same full-root sparse table as root_visits in training records (max_candidates=225); P2 protocol visits stays candidate-only");
-        trace["p2_fields_preserved"] = Json(JsonArray{Json("visits"), Json("root_value"), Json("simulations")});
-        trace["elapsed_ms"] = Json(options.emit_timing ? "present" : "omitted-for-byte-reproducibility");
+        trace["training_scope"] = Json("full_root");
+        trace["root_visits_field"] = Json("root_visits");
+        trace["trace_scope_field"] = Json("trace_scope");
+        trace["root_visits_order"] = Json("action_index_ascending");
+        trace["p2_candidate_field"] = Json("visits");
+        trace["p2_candidate_order"] = Json("visits_desc_action_index_asc");
+        trace["per_move_field"] = Json("moves[i]");
         manifest["trace_contract"] = Json(std::move(trace));
     }
 

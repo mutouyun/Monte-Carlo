@@ -422,4 +422,12 @@ if(FIVE_BUILD_TRAINING_TOOLS)
             --games 1 --simulations 16 --seed 20261227
             --created-at 2026-12-27T00:00:00Z)
   set_tests_properties(training.train_gen_smoke PROPERTIES TIMEOUT 120)
+  find_program(FIVE_NODE_EXECUTABLE NAMES node node.exe)
+  if(FIVE_NODE_EXECUTABLE)
+    add_test(NAME training.trace_contract_smoke
+      COMMAND "${FIVE_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/training-trace-contract-check.mjs"
+              "${CMAKE_BINARY_DIR}/train-smoke")
+    set_tests_properties(training.trace_contract_smoke PROPERTIES
+      DEPENDS training.train_gen_smoke TIMEOUT 60)
+  endif()
 endif()
