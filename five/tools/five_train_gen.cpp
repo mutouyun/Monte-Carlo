@@ -73,6 +73,7 @@ struct Options {
     std::uint64_t simulations = 200;
     std::uint64_t master_seed = 20261227;
     std::uint32_t threads = 1;
+    std::uint32_t game_index_offset = 0;
     double policy_temperature = 1.0;
     bool emit_timing = false;
 };
@@ -82,7 +83,8 @@ void usage() {
                  "five_train_gen --out DIR [--games N] [--simulations S] [--seed M] [--dataset-id ID]\n"
                  "               [--threads 1] [--rollout-policy tactical|uniform]\n"
                  "               [--move-selection argmax|temperature] [--policy-temperature T]\n"
-                 "               [--emit-timing] [--created-at YYYY-MM-DDTHH:MM:SSZ]\n");
+                 "               [--game-index-offset N] [--emit-timing]\n"
+                 "               [--created-at YYYY-MM-DDTHH:MM:SSZ]\n");
 }
 
 std::uint64_t mix64(std::uint64_t z) noexcept {
@@ -288,6 +290,10 @@ Options parse_args(int argc, char** argv) {
             std::uint64_t v = 0;
             if (!parse_u64(value_after(i), v) || v < 1 || v > 100000) throw std::runtime_error("bad --games");
             options.games = static_cast<std::uint32_t>(v);
+        } else if (arg == "--game-index-offset") {
+            std::uint64_t v = 0;
+            if (!parse_u64(value_after(i), v) || v > 1000000) throw std::runtime_error("bad --game-index-offset");
+            options.game_index_offset = static_cast<std::uint32_t>(v);
         } else if (arg == "--simulations") {
             std::uint64_t v = 0;
             if (!parse_u64(value_after(i), v) || v < 1 || v > 5000000) throw std::runtime_error("bad --simulations");
@@ -539,7 +545,8 @@ int run(const Options& options) {
 
     std::vector<GameOut> games;
     games.reserve(options.games);
-    for (std::uint32_t game_index = 0; game_index < options.games; ++game_index) {
+    for (std::uint32_t local_index = 0; local_index < options.games; ++local_index) {
+        const std::uint32_t game_index = options.game_index_offset + local_index;
         games.push_back(generate_game(*rules, options, game_index, engine));
     }
 
@@ -554,8 +561,9 @@ int run(const Options& options) {
         else if (game.winner == "white") ++white_wins;
         else if (game.winner == "draw") ++draws;
     }
-    for (std::uint32_t game_index = 0; game_index < games.size(); ++game_index) {
-        for (const SampleData& sample : games[game_index].samples) {
+    for (std::uint32_t local_index = 0; local_index < games.size(); ++local_index) {
+        const std::uint32_t game_index = options.game_index_offset + local_index;
+        for (const SampleData& sample : games[local_index].samples) {
             JsonObject s;
             s["schema_version"] = Json("1.0");
             s["dataset_id"] = Json(options.dataset_id);
@@ -588,6 +596,8 @@ int run(const Options& options) {
     manifest["game_record_schema_version"] = Json(1);
     manifest["dataset_id"] = Json(options.dataset_id);
     manifest["created_at"] = Json(options.created_at);
+    manifest["shard"] = Json(JsonObject{{"game_index_offset", Json(options.game_index_offset)},
+                                        {"games", Json(static_cast<std::uint64_t>(games.size()))}});
     {
         JsonObject producer;
         producer["name"] = Json("five-train-gen");
@@ -702,7 +712,12 @@ int run(const Options& options) {
     std::filesystem::create_directories(out_dir);
     write_binary_file(out_dir / "games.jsonl", games_jsonl);
     write_binary_file(out_dir / "samples.jsonl", samples_jsonl);
-    write_binary_file(out_dir / "manifest.json", Json(std::move(manifest)).dump() + "\n");
+    const std::string manifest_text = Json(std::move(manifest)).dump() + "\n";
+    write_binary_file(out_dir / "manifest.json", manifest_text);
+    const std::string manifest_sha = five::core::sha256_hex(manifest_text);
+    const std::string sums =
+        games_sha + "  games.jsonl\n" + manifest_sha + "  manifest.json\n" + samples_sha + "  samples.jsonl\n";
+    write_binary_file(out_dir / "SHA256SUMS.txt", sums);
 
     JsonObject summary;
     summary["dataset_dir"] = Json(std::filesystem::absolute(out_dir).string());
@@ -716,6 +731,9 @@ int run(const Options& options) {
     summary["games_bytes"] = Json(static_cast<std::uint64_t>(games_jsonl.size()));
     summary["samples_sha256"] = Json(samples_sha);
     summary["samples_bytes"] = Json(static_cast<std::uint64_t>(samples_jsonl.size()));
+    summary["manifest_sha256"] = Json(manifest_sha);
+    summary["manifest_bytes"] = Json(static_cast<std::uint64_t>(manifest_text.size()));
+    summary["game_index_offset"] = Json(options.game_index_offset);
     summary["trace_scope"] = Json("full_root");
     summary["self_check"] = Json("PASS");
     std::printf("%s\n", Json(std::move(summary)).dump().c_str());

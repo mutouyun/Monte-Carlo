@@ -429,5 +429,10 @@ if(FIVE_BUILD_TRAINING_TOOLS)
               "${CMAKE_BINARY_DIR}/train-smoke")
     set_tests_properties(training.trace_contract_smoke PROPERTIES
       DEPENDS training.train_gen_smoke TIMEOUT 60)
+    add_test(NAME training.shard_merge_smoke
+      COMMAND "${FIVE_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/training-shard-merge-smoke.mjs"
+              "$<TARGET_FILE:five_train_gen>" "${CMAKE_BINARY_DIR}/train-shard-smoke")
+    set_tests_properties(training.shard_merge_smoke PROPERTIES
+      DEPENDS training.train_gen_smoke TIMEOUT 60)
   endif()
 endif()

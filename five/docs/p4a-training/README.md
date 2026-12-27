@@ -1,4 +1,4 @@
-# P4A A1 训练数据生成器与 trace 契约（C++ 侧）
+# P4A A1/A2 训练数据生成器与 trace 契约（C++ 侧）
 
 范围：离线训练数据生成器 `five_train_gen`（可选构建，`FIVE_BUILD_TRAINING_TOOLS=ON`，**默认 OFF**；不链接进 `five_core`/`five_search`/`five_service`/`five` 运行时，不改变协议/schema 1.0.1，不改运行时依赖）。运行时协议/引擎语义保持 P2 交付 `09e1e1a` 不变。
 
@@ -46,16 +46,45 @@
 
 - `games.jsonl`：每行一局（训练 GameRecord，含每步完整 `root_visits`/trace 字段）；
 - `samples.jsonl`：每个非终局位置一行（`schema_version="1.0"`、`dataset_id`、`game_index`、`ply`、`side_to_move`、`board[225]`（0=空/1=白/2=黑）、`last_move`、`action_space_size=225`、`policy`（由 `root_visits^(1/T)` 归一化的稀疏 `[idx,prob]`，升序、和为 1）、`z`（行棋方视角：胜 +1/负 -1/和 0）、可选 `root_value`）；
-- `manifest.json`：AI `dataset-manifest` schema 形状（`producer/rules/encoding/search/counts/shards/splits`），含 `search.trace_scope="full_root"`、`search.root_visits_field="moves[i].root_visits"`、`search.move_selection`、seed 派生、每个 shard 的 `sha256`（小写 64 hex）与 `bytes`、以及上述 7 键 `trace_contract`。`search.evaluator_id/evaluator_version` 为 `"none"`（manifest 允许非空字符串；classic 教师无评估器）。
+- `manifest.json`：AI `dataset-manifest` schema 形状（`producer/rules/encoding/search/counts/shards/splits`），含 `search.trace_scope="full_root"`、`search.root_visits_field="moves[i].root_visits"`、`search.move_selection`、seed 派生、每个 shard 的 `sha256`（小写 64 hex）与 `bytes`、以及上述 7 键 `trace_contract`。`search.evaluator_id/evaluator_version` 为 `"none"`（manifest 允许非空字符串；classic 教师无评估器）。顶层附加 `shard: {game_index_offset, games}` 记录本次生成覆盖的全局局号区间（根 schema 允许额外属性）。
+- `SHA256SUMS.txt`：生成器自动写出（按 `games.jsonl`、`manifest.json`、`samples.jsonl` 排序，小写 64 hex + 两空格 + 文件名，LF）；生成器输出的 `manifest.json` 已含各文件哈希，本文件供 `sha256sum -c` 直接核对。
 
 已知校验：AI `_team/reports/five-ai-prework/schemas/validate_training_data.py`（v0.4）执行 `validate-dataset --dir DIR`，本生成器 smoke（含 run2）与 canonical 数据均 **PASS（0 errors / 0 warnings）**。C++ 侧另有 `tools/training-trace-contract-check.mjs`（零依赖）断言 `root_visits` 严格升序、`visits` 候选顺序、同 count 子集与 `trace_contract` 7 键，并注册为 CTest `training.trace_contract_smoke`；生成器内部对每步做同样的断言。
+
+### 3.1 A2 分片并行与合并（固定 seed / 1000 局）
+
+`--game-index-offset N`（默认 0）让多个 `threads=1` 进程并行生成**同一全局数据集**的连续局号区间：`game_seed`、`game_id`、`game_index`、sample `game_index` 都按全局局号（offset + 本分片序号）计算，`dataset_id`/`master_seed`/`created-at`/搜索配置保持完全一致。每局只依赖 `master_seed` 与全局 `game_index`，不依赖前面已生成的局，因此分片拼接与单进程结果一致。
+
+1000 局 × 200 sims × tactical 的 4 分片方案（分片目录放 `_team/artifacts/five/datasets/<full-id>/shards/shard-{0..3}`，合并到 `<full-id>/`）：
+
+```powershell
+$gen = 'D:\Develop\github\_team\artifacts\five\tools\five_train_gen-<commit>-win64.exe'
+$common = @('--dataset-id','five-p4a-a2-teacher-1000x200-20261227','--simulations','200','--seed','20261227',
+            '--threads','1','--rollout-policy','tactical','--move-selection','argmax','--policy-temperature','1.0',
+            '--created-at','2026-12-27T00:00:00Z')
+# 4 个进程并行（建议各写独立日志；每片约 250 局，预计 1~1.5h/4 进程并行，实测为准）
+& $gen --out shards\shard-0 --games 250 --game-index-offset 0   @common
+& $gen --out shards\shard-1 --games 250 --game-index-offset 250 @common
+& $gen --out shards\shard-2 --games 250 --game-index-offset 500 @common
+& $gen --out shards\shard-3 --games 250 --game-index-offset 750 @common
+# 合并（零依赖 Node；顺序可任意，脚本按 game_index 排序并校验无缺口/无重叠）
+node tools\merge-training-shards.mjs --out <full-dir> shards\shard-0 shards\shard-1 shards\shard-2 shards\shard-3
+# 校验
+python validate_training_data.py validate-dataset --dir <full-dir>
+node tools\training-trace-contract-check.mjs <full-dir>
+```
+
+- 每个分片目录本身也是合法的 v0.4 数据集（`validate-dataset` 可直接通过，`game_index` 不要求从 0 开始）；分片 manifest 的 `shard` 记录 `game_index_offset/games`。
+- `tools/merge-training-shards.mjs`：校验各分片自身文件字节数/SHA-256、相同 `dataset_id/created_at/producer/rules/encoding/search/trace_contract`、局号连续且无缺口/重叠（必须覆盖 `0..N-1`）、splits 为空；按局号顺序**逐字节拼接** `games.jsonl`/`samples.jsonl`（与同参数单进程输出逐字节一致）；重建 `manifest.json` 的 `counts`（各分片求和）、`shards`（合并文件哈希/字节）、`splits` 为空、去除 `shard`、新增 `shard_composition[{game_index_offset,games,games_sha256,samples_sha256,manifest_sha256}]` 并在 `notes` 说明；写出 `SHA256SUMS.txt`。任一分片损坏/配置不一致/局号缺口都会非零退出并报错（不产出合并结果，除非全部校验通过）。
+- CTest `training.shard_merge_smoke`（`training-shard-merge-smoke.mjs`）：用 2 局 × 8 sims 生成单进程对照与 2 个 offset 分片，合并后断言 `games.jsonl`/`samples.jsonl` 逐字节相等、`SHA256SUMS.txt` 正确、`shard_composition` 偏移/数量正确（实测通过；另以 4 分片 × 8 sims 手工验证同样逐字节一致，AI v0.4 validator PASS）。
+- 注意：只有**同一生成器二进制、同一 `--seed`/`--dataset-id`/`--created-at`/搜索参数**的分片才能合并；分片合并与单进程运行都不写 `elapsed_ms`（`--emit-timing` 仅用于非可复现探索集，分片合并时会出现字节不可复现，不建议用于 A2 规范集）。
 
 ## 4. 构建/运行
 
 ```powershell
 cd D:\Develop\github\Monte-Carlo\five
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Preset p4a-release -Test
-# -> out\p4a\bin\five_train_gen.exe；CTest 10/10（含 training.train_gen_smoke 与 training.trace_contract_smoke）
+# -> out\p4a\bin\five_train_gen.exe；CTest 11/11（含 training.train_gen_smoke、training.trace_contract_smoke 与 training.shard_merge_smoke）
 
 # 复现数字字节级一致的 smoke（dataset_id/created-at 固定）：
 .\out\p4a\bin\five_train_gen.exe --out D:\Develop\github\_team\artifacts\five\train-a1-smoke-20261227 ^
@@ -66,7 +95,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Preset p4
   --dataset-id five-freestyle-a1-canonical --games 1 --simulations 200 --seed 20261227 --created-at 2026-12-27T00:00:00Z
 ```
 
-`p4a-release` 预设：`FIVE_BUILD_P0_TOOLS=OFF`、`FIVE_BUILD_P1_CORE=ON`、`FIVE_BUILD_P2_SERVICE=OFF`、`FIVE_BUILD_TRAINING_TOOLS=ON`；构建产物在 `out/p4a`。普通 P0/P1/P2 预设不开启训练工具（`FIVE_BUILD_TRAINING_TOOLS` 默认 OFF），运行时目标与测试集合不增加训练代码。`training.trace_contract_smoke` 需要 Node（仅测试期，零 npm 依赖）；未找到 Node 时不注册该测试。
+`p4a-release` 预设：`FIVE_BUILD_P0_TOOLS=OFF`、`FIVE_BUILD_P1_CORE=ON`、`FIVE_BUILD_P2_SERVICE=OFF`、`FIVE_BUILD_TRAINING_TOOLS=ON`；构建产物在 `out/p4a`。普通 P0/P1/P2 预设不开启训练工具（`FIVE_BUILD_TRAINING_TOOLS` 默认 OFF），运行时目标与测试集合不增加训练代码。`training.trace_contract_smoke` 与 `training.shard_merge_smoke` 需要 Node（仅测试期，零 npm 依赖）；未找到 Node 时不注册这两项测试。
 
 ## 5. A1 smoke 实测（2026-12-27）
 
@@ -82,3 +111,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Preset p4
 4. `manifest.trace_contract` 只输出 AI v0.4 的 7 个固定键（字段值见 §2；额外键虽被 schema 允许，但不再输出以免歧义）。
 5. `elapsed_ms` 默认省略（字节可复现）；A2/A4 若需要计时统计，可用 `--emit-timing` 另存非可复现探索集或由 manifest 记录外部计时。
 6. Python 直接调用 RuleSet/ClassicMctsEngine 的 pybind11 绑定留给 A4 需求评估（A1 用 headless 生成器已满足数据产出与确定性要求）；如需绑定，C++ 可另立可选目标，不影响本分支。
+7. A2 分片：`--game-index-offset` + `merge-training-shards.mjs` 生成的合并数据集保持 v0.4 契约与单进程等价字节；1000 局规格（threads=1、200 sims、tactical、argmax、policy T=1.0、固定 seed/created-at）由 AI/Chief 在 A2 任务单中固定，本生成器不内置写死 1000 局。
