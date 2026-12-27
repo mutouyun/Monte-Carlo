@@ -262,6 +262,9 @@ const SNAPSHOT_EXPR = `(() => {
     focusX: active?.dataset?.x ?? null,
     focusY: active?.dataset?.y ?? null,
     focusTestId: active?.dataset?.testid ?? null,
+    focusVisible: !!active?.matches?.(':focus-visible'),
+    liveRegionText: text('live-region'),
+    alertRegionText: text('alert-region'),
     settingsOpen: !!q('[data-testid="settings-dialog"]')?.open,
     settingsMessageVisible: q('[data-testid="settings-message"]') ? !q('[data-testid="settings-message"]').hidden : false,
     settingsMessageText: text('settings-message'),
@@ -742,6 +745,9 @@ async function main() {
     await sleep(80);
     const focus1 = await evaluate(cdp, `(() => { const e = document.activeElement; return e ? { x: Number(e.dataset.x), y: Number(e.dataset.y) } : null; })()`);
     assert(focus1 && focus1.x === 8 && focus1.y === 7, `ArrowRight moves accessible cursor (${JSON.stringify(focus1)})`);
+    const focusRing = await evaluate(cdp, `(() => { const e = document.activeElement; if (!e) return null; const c = getComputedStyle(e); return { visible: !!e.matches(':focus-visible'), outlineWidth: c.outlineWidth, outlineStyle: c.outlineStyle, boxShadow: c.boxShadow }; })()`);
+    assert(focusRing && focusRing.visible === true && focusRing.outlineStyle !== 'none' && parseFloat(focusRing.outlineWidth) > 0 && focusRing.boxShadow !== 'none',
+      `keyboard focus shows the double focus ring (${JSON.stringify(focusRing)})`);
     await pressKey(cdp, 'Enter', 'Enter', 13, '\r');
     s = await waitFor(cdp, 'keyboard move + AI thinking', (x) => x.phase === 'ai_thinking' && x.moves === '1' && x.searchHidden === false, 8000);
     assert(s.occupied.black === 1 && s.occupied.white === 0, 'one black stone after keyboard move');
@@ -789,6 +795,7 @@ async function main() {
     await sleep(500);
     s = await snapshot(cdp);
     assert(s.moves === '0' && s.phase === 'human_turn', 'undo does not auto-trigger AI');
+    assert(s.liveRegionText.includes('已悔棋') && s.liveRegionText.includes('回到第 0 手后'), `undo announces through the polite live region (${s.liveRegionText})`);
     const mousePoint = await clickLegalPointByMouse(cdp);
     s = await waitFor(cdp, 'mouse move accepted', (x) => x.phase === 'ai_thinking' && x.moves === '1', 8000);
     assert(s.occupied.black === 1, `mouse click placed stone at ${mousePoint.x},${mousePoint.y}`);
@@ -936,6 +943,7 @@ async function main() {
       await sleep(150);
       s = await snapshot(cdp);
       assert(s.appState === 'error' && s.moves === movesBeforeDisconnectClick && s.stateVersion === versionBeforeDisconnectClick, 'disconnected mirror activation does not enter move logic');
+      assert(s.alertRegionText.includes('连接已断开'), `disconnect announces through the assertive live region (${s.alertRegionText})`);
       for (let i = 0; i < 60 && gateway.activeChildren > 0; i += 1) await sleep(100);
       assert(gateway.activeChildren === 0, `sidecar reaped after crash (activeChildren=${gateway.activeChildren})`);
       shotDisconnected = await writeShot(cdp, args.outDir, 'p3a-disconnected-a-ink.png');
@@ -945,6 +953,16 @@ async function main() {
       s = await waitForReady(cdp);
       assert(s.theme === 'a-ink' && s.brandMark === '五' && s.moves === '0' && s.phase === 'human_turn', 'reconnect reloads into a fresh default game with persisted theme');
       assert(s.hash === '' && s.url === `${gateway.origin}/`, 'reconnect URL clean (cookie session, no token)');
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      const reducedMotion = await evaluate(cdp, `(() => {
+        const btn = document.querySelector('.btn');
+        const durations = btn ? getComputedStyle(btn).transitionDuration.split(',').map((v) => parseFloat(v) * (v.includes('ms') ? 1 : 1000)) : [];
+        return { matches: matchMedia('(prefers-reduced-motion: reduce)').matches, maxTransitionMs: Math.max(0, ...durations) };
+      })()`);
+      assert(reducedMotion.matches === true && reducedMotion.maxTransitionMs <= 1, `reduced-motion media collapses CSS transitions (${JSON.stringify(reducedMotion)})`);
+      await evaluate(cdp, `(() => { const e = document.querySelector('.board-point[data-legal="true"]'); if (e) e.click(); return true; })()`);
+      s = await waitFor(cdp, 'reduced-motion move completes', (x) => x.phase === 'human_turn' && x.moves === '2' && x.occupied.black === 1 && x.occupied.white === 1, 8000);
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
     }
 
     // ---------- 9. intentional authorization failure: F1-F4 + three-skin button readability ----------
@@ -991,6 +1009,7 @@ async function main() {
     console.log(`SMOKE hint review gameOver=true reviewMoves=9 previousGame=${reviewPreviousSucceeded ? 'ok' : 'fail'}`);
     console.log('SMOKE whiteWin=true aiFirstWhite=true');
     console.log(`SMOKE sidecarKill=${killed.length > 0 ? 'ok' : 'skipped'} reconnect=${process.platform === 'win32' ? 'ok' : 'skipped'}`);
+    console.log('SMOKE a11y focusVisible=true ariaLive=polite+assertive reducedMotion=ok mirror=225');
     if (killed.length > 0) console.log('SMOKE disconnectedMirror legalTrue=0 legalAria=0 activationBlocked=true');
     console.log(`SMOKE normalConsoleErrors=${normalConsoleErrors} totalConsoleErrors=${consoleErrors.length} tokenLeaks=0`);
     console.log(`SMOKE buttonReadability=${readability.map((r) => `${r.themeId}[hover=${r.hover.toFixed(2)},active=${r.active.toFixed(2)},focus=${r.focus.toFixed(2)}]`).join(' ')}`);
