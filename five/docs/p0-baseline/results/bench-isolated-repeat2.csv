@@ -1,0 +1,9 @@
+scenario,kind,position,limit,timeout_param,repeat,wall_ms,callbacks,cb_first_ms,cb_last_ms,rollouts,returned_visits,best_x,best_y,rollouts_per_s,threads_before,threads_peak_raw,threads_peak_search,threads_after,ws_before_kb,ws_peak_kb,ws_after_kb,private_peak_kb,ws_process_peak_kb,cpu_ms,cpu_percent,callback_invalid
+time-timeout0,time,center,unlimited,0,1,1004,1,1001,1001,1724,328,7,6,1717.13,3,9,8,7,4364,6972,6972,2728,7436,1547,154.084,0
+time-timeout1,time,center,unlimited,1,1,2034,2,1016,2024,5009,978,7,6,2462.64,4,10,9,8,4392,9568,9544,5372,9988,4625,227.384,0
+time-timeout2,time,center,unlimited,2,1,3038,3,1006,3024,8707,1319,6,8,2866.03,4,10,9,8,4384,12144,12144,7952,12568,8204,270.046,0
+time-timeout5,time,center,unlimited,5,1,6100,6,1038,6083,13308,2047,6,6,2181.64,4,10,9,8,4388,15316,15316,11276,15760,12188,199.803,0
+time-timeout30,time,center,unlimited,30,1,31364,31,1009,31257,101903,15837,8,8,3249.04,3,9,8,7,4376,68984,68960,67004,70428,91657,292.236,0
+limit-1000,limit,center,1000,100000,1,1017,1,1005,1005,2831,454,7,8,2783.68,4,10,9,8,4392,7732,7708,3400,8124,3345,328.909,0
+limit-10000,limit,center,10000,100000,1,4052,4,1009,4029,12355,2031,8,8,3049.11,4,10,9,8,4380,14488,14468,10376,14884,12485,308.119,0
+limit-50000,limit,center,50000,100000,1,17185,17,1004,17157,51038,7332,8,6,2969.92,4,10,9,8,4376,38760,38760,35468,39176,52483,305.4,0

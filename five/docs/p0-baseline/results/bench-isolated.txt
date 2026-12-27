@@ -1,0 +1,80 @@
+﻿five_bench: position=center hardware_concurrency=4 repeats=1
+columns: scenario repeat wall_ms callbacks rollouts rollouts_per_s threads(before/peak_search/after) ws_peak_kb private_peak_kb cpu%
+time-timeout0 #1 1020ms cb=1 rollouts=2760 2705.9/s thr=4/9/8 ws_peak=7760KB priv_peak=3456KB cpu=257%
+
+summary (median of repeats; min/max and memory are in the JSON/CSV):
+scenario                       reps        wall_ms         rollouts           rollouts/s         cb thr_search       cpu%
+time-timeout0                     1           1020             2760               2705.9        1.0          9        257
+wrote JSON: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\time-0.json
+wrote CSV: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\time-0.csv
+
+five_bench: position=center hardware_concurrency=4 repeats=1
+columns: scenario repeat wall_ms callbacks rollouts rollouts_per_s threads(before/peak_search/after) ws_peak_kb private_peak_kb cpu%
+time-timeout1 #1 2064ms cb=2 rollouts=3247 1573.2/s thr=4/9/8 ws_peak=8096KB priv_peak=3868KB cpu=142%
+
+summary (median of repeats; min/max and memory are in the JSON/CSV):
+scenario                       reps        wall_ms         rollouts           rollouts/s         cb thr_search       cpu%
+time-timeout1                     1           2064             3247               1573.2        2.0          9        142
+wrote JSON: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\time-1.json
+wrote CSV: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\time-1.csv
+
+five_bench: position=center hardware_concurrency=4 repeats=1
+columns: scenario repeat wall_ms callbacks rollouts rollouts_per_s threads(before/peak_search/after) ws_peak_kb private_peak_kb cpu%
+time-timeout2 #1 3052ms cb=3 rollouts=7096 2325.0/s thr=3/8/7 ws_peak=11012KB priv_peak=6788KB cpu=223%
+
+summary (median of repeats; min/max and memory are in the JSON/CSV):
+scenario                       reps        wall_ms         rollouts           rollouts/s         cb thr_search       cpu%
+time-timeout2                     1           3052             7096               2325.0        3.0          8        223
+wrote JSON: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\time-2.json
+wrote CSV: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\time-2.csv
+
+five_bench: position=center hardware_concurrency=4 repeats=1
+columns: scenario repeat wall_ms callbacks rollouts rollouts_per_s threads(before/peak_search/after) ws_peak_kb private_peak_kb cpu%
+time-timeout5 #1 6054ms cb=6 rollouts=18310 3024.4/s thr=4/9/8 ws_peak=18716KB priv_peak=14728KB cpu=283%
+
+summary (median of repeats; min/max and memory are in the JSON/CSV):
+scenario                       reps        wall_ms         rollouts           rollouts/s         cb thr_search       cpu%
+time-timeout5                     1           6054            18310               3024.4        6.0          9        283
+wrote JSON: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\time-5.json
+wrote CSV: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\time-5.csv
+
+five_bench: position=center hardware_concurrency=4 repeats=1
+columns: scenario repeat wall_ms callbacks rollouts rollouts_per_s threads(before/peak_search/after) ws_peak_kb private_peak_kb cpu%
+time-timeout30 #1 31404ms cb=31 rollouts=99959 3183.0/s thr=4/9/7 ws_peak=67600KB priv_peak=65560KB cpu=317%
+
+summary (median of repeats; min/max and memory are in the JSON/CSV):
+scenario                       reps        wall_ms         rollouts           rollouts/s         cb thr_search       cpu%
+time-timeout30                    1          31404            99959               3183.0       31.0          9        317
+wrote JSON: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\time-30.json
+wrote CSV: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\time-30.csv
+
+five_bench: position=center hardware_concurrency=4 repeats=1
+columns: scenario repeat wall_ms callbacks rollouts rollouts_per_s threads(before/peak_search/after) ws_peak_kb private_peak_kb cpu%
+limit-1000 #1 1024ms cb=1 rollouts=3693 3606.4/s thr=4/9/8 ws_peak=8464KB priv_peak=4216KB cpu=366%
+
+summary (median of repeats; min/max and memory are in the JSON/CSV):
+scenario                       reps        wall_ms         rollouts           rollouts/s         cb thr_search       cpu%
+limit-1000                        1           1024             3693               3606.4        1.0          9        366
+wrote JSON: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\limit-1000.json
+wrote CSV: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\limit-1000.csv
+
+five_bench: position=center hardware_concurrency=4 repeats=1
+columns: scenario repeat wall_ms callbacks rollouts rollouts_per_s threads(before/peak_search/after) ws_peak_kb private_peak_kb cpu%
+limit-10000 #1 5080ms cb=5 rollouts=11999 2362.0/s thr=4/9/8 ws_peak=14300KB priv_peak=10236KB cpu=217%
+
+summary (median of repeats; min/max and memory are in the JSON/CSV):
+scenario                       reps        wall_ms         rollouts           rollouts/s         cb thr_search       cpu%
+limit-10000                       1           5080            11999               2362.0        5.0          9        217
+wrote JSON: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\limit-10000.json
+wrote CSV: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\limit-10000.csv
+
+five_bench: position=center hardware_concurrency=4 repeats=1
+columns: scenario repeat wall_ms callbacks rollouts rollouts_per_s threads(before/peak_search/after) ws_peak_kb private_peak_kb cpu%
+limit-50000 #1 14209ms cb=14 rollouts=50873 3580.3/s thr=4/9/8 ws_peak=38708KB priv_peak=35520KB cpu=357%
+
+summary (median of repeats; min/max and memory are in the JSON/CSV):
+scenario                       reps        wall_ms         rollouts           rollouts/s         cb thr_search       cpu%
+limit-50000                       1          14209            50873               3580.3       14.0          9        357
+wrote JSON: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\limit-50000.json
+wrote CSV: D:\Develop\github\Monte-Carlo\five\out\p0\results-isolated\limit-50000.csv
+
