@@ -44,7 +44,7 @@
   - `seed` 缺省：搜索开始时刻的单调时钟计数与常量异或派生，并回写 `stats.seed_used`；显式 seed 原样回写。
   - 线程：`threads` 为上限；`workers=min(threads,max(1,hardware_concurrency))`；有 `max_simulations` 时再与预算取 min（至少 1）；`threads_effective=workers ≤ threads`。所有 worker 线程在 `search()` 返回前 join，**无 detached、无全局线程池/单例**；`SearchDependencies` 不注入线程池（自建有界线程并 join）。引擎实例无共享可变状态，可并发 `search()`。
   - worker 线程异常：不吞成空结果；join 后返回 `SearchError{code=internal,retryable=false}`（保留其余已完成 worker 的局部结果不再合并，对外统一 internal 错误）；外层 try/catch 同样转 `internal`。
-  - 进度：`thinking` 约 100 ms 节流（单线程），完成至少一次（多线程/极快搜索在返回前补一次）；取消/deadline 后不再回发进度。
+- 进度：`thinking` 约 100 ms 节流；`threads=1` 由搜索线程直接生成；`threads>1` 由各 worker 上报最新根统计，在共享互斥下聚合后串行回调（根只计一次、candidates 按 visits 降序/idx 升序聚合、best 为第一候选，simulations/nodes/depth/elapsed_ms 单调），全部 worker 在 `search()` 返回前 join 并封闭回调，不存在返回后迟到回调；完成至少一次（极快搜索在返回前补一次）；取消/deadline 后不再补发进度（已发出的中间进度保留）。
 - **evaluator 自洽（PF-07a）**：`uses_evaluator=false`，不调用注入的 evaluator，也**不回显** evaluator 身份（避免误报）；服务层对 classic 请求模型按回退规则上报（`evaluator_not_used` 等）。
 
 ## 已通过的固定战术集（AI/算法 v1 套件，8 例）

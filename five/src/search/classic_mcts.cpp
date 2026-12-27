@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
@@ -243,6 +244,119 @@ struct ProgressCallback {
     }
 };
 
+// Multi-worker progress: each worker publishes its latest root statistics under
+// one mutex; at most one callback is emitted per throttle interval, aggregated
+// over all workers (root counted once). Calls are serialized with the mutex and
+// sealed after join so no progress callback can fire after search() returns.
+struct SharedProgressState {
+    struct Snapshot {
+        std::uint64_t simulations = 0;
+        std::uint64_t nodes = 1;
+        std::uint32_t max_depth = 0;
+        std::vector<RootChildStat> root_children;
+    };
+
+    ProgressCallback base;
+    std::uint32_t workers = 1;
+    std::mutex mutex;
+    IClock::TimePoint last_emit{};
+    bool emitted = false;
+    bool sealed = false;
+    std::vector<Snapshot> snapshots;
+
+    SharedProgressState(const ProgressCallback& base_in, std::uint32_t workers_in)
+        : base(base_in), workers(workers_in), last_emit(base_in.start), snapshots(workers_in) {}
+
+    void report(std::uint32_t worker_index, const std::vector<Node>& nodes, std::uint64_t simulations,
+                std::uint32_t max_depth) {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (sealed || worker_index >= snapshots.size()) return;
+        Snapshot& snapshot = snapshots[worker_index];
+        snapshot.simulations = simulations;
+        snapshot.nodes = nodes.size();
+        snapshot.max_depth = max_depth;
+        snapshot.root_children.clear();
+        if (!nodes.empty()) {
+            for (const std::uint32_t ci : nodes[0].children) {
+                const Node& child = nodes[ci];
+                if (child.visits > 0) {
+                    snapshot.root_children.push_back(RootChildStat{child.move, child.visits, child.value_sum});
+                }
+            }
+        }
+        const auto now = base.clock->now();
+        if (now - last_emit < std::chrono::milliseconds(kProgressIntervalMs)) return;
+        last_emit = now;
+        emitted = true;
+
+        std::uint64_t total_simulations = 0;
+        std::uint64_t total_nodes = 1;
+        std::uint32_t total_depth = 0;
+        std::vector<RootChildStat> merged;
+        for (const Snapshot& snap : snapshots) {
+            total_simulations += snap.simulations;
+            total_nodes += snap.nodes > 0 ? snap.nodes - 1 : 0;
+            total_depth = std::max(total_depth, snap.max_depth);
+            merged.insert(merged.end(), snap.root_children.begin(), snap.root_children.end());
+        }
+        std::sort(merged.begin(), merged.end(),
+                  [](const RootChildStat& a, const RootChildStat& b) { return a.move.index < b.move.index; });
+        std::vector<RootChildStat> aggregated;
+        for (const RootChildStat& stat : merged) {
+            if (!aggregated.empty() && aggregated.back().move.index == stat.move.index) {
+                aggregated.back().visits += stat.visits;
+                aggregated.back().value_sum += stat.value_sum;
+            } else {
+                aggregated.push_back(stat);
+            }
+        }
+        std::sort(aggregated.begin(), aggregated.end(), [](const RootChildStat& a, const RootChildStat& b) {
+            if (a.visits != b.visits) return a.visits > b.visits;
+            return a.move.index < b.move.index;
+        });
+
+        SearchProgress progress;
+        progress.engine_id = base.engine_id;
+        progress.engine_version = base.engine_version;
+        progress.stats.elapsed_ms = elapsed_ms(*base.clock, base.start);
+        progress.stats.simulations = total_simulations;
+        progress.stats.nodes = std::max<std::uint64_t>(1, total_nodes);
+        progress.stats.depth = total_depth;
+        progress.stats.nps = progress.stats.elapsed_ms > 0
+                                 ? static_cast<double>(total_simulations) * 1000.0 /
+                                       static_cast<double>(progress.stats.elapsed_ms)
+                                 : 0.0;
+        progress.stats.threads_effective = workers;
+        progress.stats.seed_used = base.seed_used;
+        const std::uint64_t root_visits = std::max<std::uint64_t>(1, total_simulations);
+        const double log_n = std::log(static_cast<double>(root_visits));
+        const std::size_t count = std::min<std::size_t>(aggregated.size(), base.max_candidates);
+        for (std::size_t i = 0; i < count; ++i) {
+            MoveStat stat;
+            stat.move = aggregated[i].move;
+            stat.visits = aggregated[i].visits;
+            const double q = static_cast<double>(aggregated[i].value_sum) /
+                             static_cast<double>(std::max<std::uint64_t>(1, aggregated[i].visits));
+            stat.q = static_cast<float>(q);
+            stat.prior = static_cast<float>(base.root_prior);
+            stat.score = static_cast<float>(q + std::sqrt(2.0 * log_n /
+                                                          static_cast<double>(std::max<std::uint64_t>(1, aggregated[i].visits))));
+            progress.candidates.push_back(stat);
+        }
+        if (!progress.candidates.empty()) progress.best_move = progress.candidates.front().move;
+        try {
+            base.sink->on_progress(progress);
+        } catch (...) {
+            // Progress sink failures never break the search.
+        }
+    }
+
+    void seal() {
+        std::lock_guard<std::mutex> lock(mutex);
+        sealed = true;
+    }
+};
+
 }  // namespace
 
 EngineCapabilities ClassicMctsEngine::capabilities() const {
@@ -428,7 +542,8 @@ Result<SearchResult, SearchError> ClassicMctsEngine::search(
         progress.root_legal_count = static_cast<std::uint32_t>(root_legal.size());
         progress.root_prior = root_prior;
 
-        auto run_one = [&](std::uint32_t worker_index, std::uint64_t quota, ProgressCallback* live_progress) {
+        auto run_one = [&](std::uint32_t worker_index, std::uint64_t quota, ProgressCallback* live_progress,
+                           SharedProgressState* shared_progress) {
             WorkerOutcome out;
             Rng rng(splitmix64_state(seed_used, worker_index));
             std::vector<Node> nodes;
@@ -622,6 +737,8 @@ Result<SearchResult, SearchError> ClassicMctsEngine::search(
                 if (live_progress != nullptr) {
                     std::uint64_t total_nodes = 1 + (nodes.size() - 1);
                     live_progress->maybe_emit(nodes, out.simulations, out.max_depth, total_nodes, false);
+                } else if (shared_progress != nullptr) {
+                    shared_progress->report(worker_index, nodes, out.simulations, out.max_depth);
                 }
                 if (out.hit_depth) break;
             }
@@ -650,15 +767,17 @@ Result<SearchResult, SearchError> ClassicMctsEngine::search(
         std::vector<WorkerOutcome> outcomes(workers);
         const bool single = workers == 1;
         if (single) {
-            outcomes[0] = run_one(0, quotas[0], emit_progress ? &progress : nullptr);
+            outcomes[0] = run_one(0, quotas[0], emit_progress ? &progress : nullptr, nullptr);
         } else {
+            std::unique_ptr<SharedProgressState> shared_progress;
+            if (emit_progress) shared_progress = std::make_unique<SharedProgressState>(progress, workers);
             std::vector<std::thread> threads;
             threads.reserve(workers);
             std::atomic<bool> worker_failed{false};
             for (std::uint32_t i = 0; i < workers; ++i) {
                 threads.emplace_back([&, i] {
                     try {
-                        outcomes[i] = run_one(i, quotas[i], nullptr);
+                        outcomes[i] = run_one(i, quotas[i], nullptr, shared_progress.get());
                     } catch (...) {
                         outcomes[i] = WorkerOutcome{};
                         worker_failed.store(true, std::memory_order_relaxed);
@@ -666,6 +785,10 @@ Result<SearchResult, SearchError> ClassicMctsEngine::search(
                 });
             }
             for (auto& thread : threads) thread.join();
+            if (shared_progress) {
+                progress.emitted = shared_progress->emitted;
+                shared_progress->seal();
+            }
             if (worker_failed.load(std::memory_order_relaxed)) {
                 return fail(search_error_code::kInternal, "classic-mcts worker thread exception");
             }
