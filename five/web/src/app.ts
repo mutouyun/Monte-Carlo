@@ -22,7 +22,7 @@ import { resolveBrandGlyph } from './theme/brand-mark.ts';
 import { resolveComponentFontFamily } from './theme/font-role.ts';
 import type { ThemeV1 } from './theme/contract.ts';
 import { BoardRenderer } from './render/board-renderer.ts';
-import { baseViewFromState, type BoardView } from './render/board-model.ts';
+import { baseViewFromState, buildReplayView, candidatesFromVisits, type BoardView } from './render/board-model.ts';
 import { BoardMirror } from './a11y/board-mirror.ts';
 import {
   SEARCH_OVERRIDE_KEYS,
@@ -50,6 +50,7 @@ import {
   fallbackReasonLabel,
   formatInt,
   formatMs,
+  formatQ,
   playerLabel,
   resultSummary,
   resultTitle,
@@ -166,10 +167,27 @@ const confirmText = getEl<HTMLElement>('confirm-text');
 const confirmAccept = getEl<HTMLButtonElement>('confirm-accept');
 const confirmCancel = getEl<HTMLButtonElement>('confirm-cancel');
 
+// Review dialog
+const reviewDialog = getEl<HTMLDialogElement>('review-dialog');
+const reviewClose = getEl<HTMLButtonElement>('review-close');
+const reviewCanvas = getEl<HTMLCanvasElement>('review-canvas');
+const reviewFirst = getEl<HTMLButtonElement>('review-first');
+const reviewPrev = getEl<HTMLButtonElement>('review-prev');
+const reviewNext = getEl<HTMLButtonElement>('review-next');
+const reviewLast = getEl<HTMLButtonElement>('review-last');
+const reviewStep = getEl<HTMLElement>('review-step');
+const reviewSummary = getEl<HTMLElement>('review-summary');
+const reviewSourceRow = getEl<HTMLElement>('review-source-row');
+const reviewToggleSource = getEl<HTMLButtonElement>('review-toggle-source');
+const reviewMoves = getEl<HTMLOListElement>('review-moves');
+const reviewDetail = getEl<HTMLElement>('review-detail');
+const reviewAnalysisNote = getEl<HTMLElement>('review-analysis-note');
+
 // ---------------- theme ----------------
 const themeRegistry = new ThemeRegistry();
 const themeController = new ThemeController(themeRegistry);
 const boardRenderer = new BoardRenderer(boardCanvas, themeToCanvasTheme(themeController.current));
+const reviewRenderer = new BoardRenderer(reviewCanvas, themeToCanvasTheme(themeController.current));
 
 const themeButtons = new Map<string, HTMLButtonElement>();
 for (const summary of themeRegistry.list()) {
@@ -212,6 +230,7 @@ function syncThemeUi(theme: ThemeV1): void {
     button.setAttribute('aria-checked', themeId === theme.theme_id ? 'true' : 'false');
   }
   boardRenderer.setTheme(themeToCanvasTheme(theme));
+  reviewRenderer.setTheme(themeToCanvasTheme(theme));
   mirror.setMarginRatio(theme.tokens.board.margin);
 }
 
@@ -247,6 +266,13 @@ let hintThinking: ThinkingPayload | null = null;
 let hintResult: SearchFinishedPayload | null = null;
 let hintError: string | null = null;
 let hintCancelPending = false;
+let currentRecord: GameRecord | null = null;
+let reviewRecord: GameRecord | null = null;
+let reviewShowingPrevious = false;
+let reviewHasPrevious = false;
+let reviewStepValue = 0;
+let reviewRecordBoardSize = 15;
+let reviewMoveButtons: HTMLButtonElement[] = [];
 
 const mirror = new BoardMirror(boardPoints, {
   onActivate: (x, y) => {
@@ -258,6 +284,7 @@ const mirror = new BoardMirror(boardPoints, {
 });
 syncThemeUi(themeController.current);
 boardRenderer.start();
+reviewRenderer.start();
 
 // ---------------- small helpers ----------------
 function announce(text: string, assertive = false): void {
@@ -475,7 +502,19 @@ function applyControls(): void {
   const hasState = !!lastState;
   const ready = appPhase === 'ready' && hasState && !busyNewGame && !undoInFlight && !disconnected;
   openSettingsButton.disabled = !hello || appPhase === 'error' || disconnected;
-  openReviewButton.hidden = true;
+  const reviewCapable = !!hello && supports('record');
+  openReviewButton.hidden = !reviewCapable;
+  const hintBusy = hintRequestPending || hintRequestId !== null || hintCancelPending;
+  const reviewBlocked = !ready || !lastState || busyMove !== null || cancelPending || hintBusy
+    || lastState.phase === 'ai_thinking';
+  openReviewButton.disabled = reviewBlocked;
+  openReviewButton.title = !reviewCapable ? ''
+    : !lastState ? '请等待对局开始'
+      : busyNewGame ? '正在开始新对局'
+        : lastState.phase === 'ai_thinking' ? 'AI 思考中，落子后再复盘'
+          : hintBusy ? '提示计算中，结束后可复盘'
+            : busyMove || undoInFlight || cancelPending ? '请等待当前操作完成'
+              : '复盘本局（只读回放）';
   const undoCapable = !!hello && supports('undo');
   undoButton.hidden = !undoCapable;
   const humanMove = !!lastState && lastState.move_history.some((m) => m.source === 'human');
@@ -1376,7 +1415,214 @@ async function cacheCurrentRecord(): Promise<void> {
   }
 }
 let previousRecord: GameRecord | null = null;
-void previousRecord;
+
+function recordBoardSize(record: GameRecord | null): number {
+  if (lastState) return lastState.geometry.size;
+  const configured = record?.rule_config?.board_size;
+  return typeof configured === 'number' && Number.isFinite(configured) ? configured : 15;
+}
+
+function appendDetailText(parent: HTMLElement, tag: 'p' | 'h4', text: string): HTMLElement {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+function renderReviewMoveList(): void {
+  reviewMoves.replaceChildren();
+  reviewMoveButtons = [];
+  const record = reviewRecord;
+  if (!record || !Array.isArray(record.moves) || record.moves.length === 0) {
+    updateReviewMoveHighlight();
+    return;
+  }
+  record.moves.forEach((move, index) => {
+    const li = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'move-button';
+    const ply = typeof move.ply === 'number' ? move.ply : index + 1;
+    button.dataset.testid = `review-move-${ply}`;
+    button.dataset.step = String(index + 1);
+    const main = document.createElement('span');
+    main.textContent = `#${ply} ${move.color === 'black' ? '黑' : '白'} ${coordLabel(move)}`;
+    const meta = document.createElement('span');
+    meta.className = 'move-meta';
+    const visitsCount = Array.isArray(move.visits) ? move.visits.length : 0;
+    meta.textContent = move.source === 'ai' ? `AI${visitsCount > 0 ? ` · ${visitsCount} 候选` : ''}` : '人类';
+    button.append(main, meta);
+    button.addEventListener('click', () => setReviewStep(index + 1));
+    li.append(button);
+    reviewMoves.append(li);
+    reviewMoveButtons.push(button);
+  });
+  updateReviewMoveHighlight();
+}
+
+function updateReviewMoveHighlight(): void {
+  for (let i = 0; i < reviewMoveButtons.length; i += 1) {
+    const button = reviewMoveButtons[i];
+    if (!button) continue;
+    if (i + 1 === reviewStepValue) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+  }
+}
+
+function renderReviewDetail(): void {
+  reviewDetail.replaceChildren();
+  const record = reviewRecord;
+  const step = reviewStepValue;
+  if (!record || !Array.isArray(record.moves) || record.moves.length === 0) {
+    appendDetailText(reviewDetail, 'p', '还没有可复盘的棋局数据。');
+    return;
+  }
+  if (step <= 0) {
+    appendDetailText(reviewDetail, 'p', '使用 ◀ / ▶ 或点击棋谱查看每一手。');
+    return;
+  }
+  const move = record.moves[step - 1];
+  if (!move) return;
+  const ply = typeof move.ply === 'number' ? move.ply : step;
+  appendDetailText(reviewDetail, 'h4', `#${ply} ${move.color === 'black' ? '黑' : '白'} ${coordLabel(move)}`);
+  const facts: string[] = [`落子方：${move.source === 'ai' ? 'AI' : '人类'}`];
+  if (typeof move.simulations === 'number') facts.push(`${formatInt(move.simulations)} 次模拟`);
+  if (typeof move.elapsed_ms === 'number') facts.push(formatMs(move.elapsed_ms));
+  if (typeof move.root_value === 'number') facts.push(`Q ${formatQ(move.root_value)}`);
+  appendDetailText(reviewDetail, 'p', facts.join(' · '));
+
+  if (Array.isArray(move.visits) && move.visits.length > 0) {
+    appendDetailText(reviewDetail, 'h4', '引擎录制候选（visits）');
+    const candidates = candidatesFromVisits(move.visits, recordBoardSize(record));
+    const list = document.createElement('ul');
+    for (const candidate of candidates.slice(0, 10)) {
+      const li = document.createElement('li');
+      li.textContent = `${coordLabel(candidate)} · ${formatInt(candidate.visits)} 次访问`;
+      list.append(li);
+    }
+    if (candidates.length > 10) {
+      const li = document.createElement('li');
+      li.textContent = `… 其余 ${candidates.length - 10} 条`;
+      list.append(li);
+    }
+    reviewDetail.append(list);
+  } else if (move.source === 'human') {
+    appendDetailText(reviewDetail, 'p', '人类落子没有引擎搜索记录。');
+  } else {
+    appendDetailText(reviewDetail, 'p', '该手没有录制引擎搜索 trace。');
+  }
+
+  const stat = record.search_stats?.find((entry) => entry.ply === ply);
+  if (stat) {
+    appendDetailText(reviewDetail, 'h4', '引擎搜索统计');
+    const items = searchStatItems(stat.stats, { depthSemantics: depthSemanticsFor(stat.stats) });
+    if (items.length > 0) {
+      const list = document.createElement('ul');
+      for (const item of items) {
+        const li = document.createElement('li');
+        li.textContent = `${item.label}：${item.value}`;
+        list.append(li);
+      }
+      reviewDetail.append(list);
+    }
+    const identity = [stat.stats.engine_id, stat.stats.evaluator_id, stat.stats.model_id].filter((x): x is string => typeof x === 'string' && x.length > 0);
+    if (identity.length > 0) appendDetailText(reviewDetail, 'p', `身份：${identity.join(' / ')}`);
+    if (stat.stats.fallback_used) {
+      appendDetailText(reviewDetail, 'p', `已回退引擎：${fallbackReasonLabel(stat.stats.fallback_reason)}`);
+    }
+  }
+}
+
+function renderReview(): void {
+  if (!reviewRecord) {
+    reviewStep.textContent = '第 0 / 0 手';
+    reviewSummary.textContent = '还没有可复盘的棋局。';
+    reviewFirst.disabled = true;
+    reviewPrev.disabled = true;
+    reviewNext.disabled = true;
+    reviewLast.disabled = true;
+    reviewRenderer.setView(null, { animate: false });
+    renderReviewDetail();
+    return;
+  }
+  const total = Array.isArray(reviewRecord.moves) ? reviewRecord.moves.length : 0;
+  const step = Math.min(total, Math.max(0, Math.floor(reviewStepValue)));
+  reviewStepValue = step;
+  reviewRecordBoardSize = recordBoardSize(reviewRecord);
+  const view = buildReplayView(reviewRecord, step, reviewRecordBoardSize);
+  reviewRenderer.setView(view, { animate: false });
+  reviewCanvas.setAttribute(
+    'aria-label',
+    `复盘棋盘，${reviewRecordBoardSize}×${reviewRecordBoardSize}，第 ${step} 手，共 ${total} 手`,
+  );
+  reviewStep.textContent = `第 ${step} / ${total} 手`;
+  reviewFirst.disabled = step <= 0;
+  reviewPrev.disabled = step <= 0;
+  reviewNext.disabled = step >= total;
+  reviewLast.disabled = step >= total;
+  const summary = reviewRecord.result ? resultSummary(reviewRecord.result) : '对局进行中 · 已录制数据';
+  reviewSummary.textContent = `${reviewShowingPrevious ? '上一局' : '本局'} · ${summary} · 共 ${total} 手`;
+  reviewToggleSource.textContent = reviewShowingPrevious ? '查看本局' : '查看上一局';
+  reviewToggleSource.disabled = !reviewHasPrevious;
+  updateReviewMoveHighlight();
+  renderReviewDetail();
+  reviewRenderer.draw();
+}
+
+function setReviewStep(step: number): void {
+  if (!reviewRecord) return;
+  const total = reviewRecord.moves.length;
+  reviewStepValue = Math.min(total, Math.max(0, Math.floor(step)));
+  renderReview();
+}
+
+function toggleReviewSource(): void {
+  if (!reviewHasPrevious || !currentRecord || !previousRecord) return;
+  reviewShowingPrevious = !reviewShowingPrevious;
+  reviewRecord = reviewShowingPrevious ? previousRecord : currentRecord;
+  reviewRecordBoardSize = recordBoardSize(reviewRecord);
+  reviewStepValue = reviewRecord?.moves.length ?? 0;
+  renderReviewMoveList();
+  renderReview();
+}
+
+function closeReview(): void {
+  if (reviewDialog.open) reviewDialog.close();
+}
+
+async function openReview(): Promise<void> {
+  if (!hello || appPhase !== 'ready' || !supports('record') || reviewDialog.open) return;
+  try {
+    const raw = await client.getRecord();
+    if (!isRecord(raw) || !Array.isArray(raw.moves)) throw new Error('get_record returned no record');
+    const record = raw as unknown as GameRecord;
+    currentRecord = record;
+    const previousUsable = !!previousRecord
+      && Array.isArray(previousRecord.moves) && previousRecord.moves.length > 0
+      && (previousRecord.session !== record.session || record.moves.length === 0);
+    reviewHasPrevious = previousUsable;
+    reviewSourceRow.hidden = !reviewHasPrevious;
+    if (record.moves.length === 0 && previousUsable && previousRecord) {
+      reviewShowingPrevious = true;
+      reviewRecord = previousRecord;
+    } else {
+      reviewShowingPrevious = false;
+      reviewRecord = record;
+    }
+    reviewRecordBoardSize = recordBoardSize(reviewRecord);
+    reviewStepValue = reviewRecord?.moves.length ?? 0;
+    const analysisAvailable = hello.feature_flags?.analysis === true || supports('analyze');
+    reviewAnalysisNote.textContent = analysisAvailable
+      ? 'P3a 复盘仅回放已记录的棋局数据，不提供实时分析。'
+      : '实时分析未启用（analyze 不支持）；复盘仅回放已记录的棋局数据。';
+    renderReviewMoveList();
+    renderReview();
+    reviewDialog.showModal();
+    requestAnimationFrame(() => reviewRenderer.draw());
+  } catch (err) {
+    showUiError(describeError(err));
+  }
+}
 
 function resolveGameSettings(settings: GameSettings): { game: GameSpec | null; errors: SettingsError[] } {
   if (!hello) return { game: null, errors: [{ field: 'hello', message: '尚未连接引擎。' }] };
@@ -1591,6 +1837,7 @@ client.onEvent('closed', () => {
   cancelPending = false;
   aiThinking = null;
   if (settingsDialog.open) settingsDialog.close();
+  if (reviewDialog.open) reviewDialog.close();
   if (confirmDialog.open) finishConfirm(false);
   applyStatus(failureView({ code: 'transport_closed', message: 'connection closed', retryable: true }));
   announce('连接已断开。当前对局无法恢复。', true);
@@ -1601,6 +1848,7 @@ reloadButton.addEventListener('click', () => window.location.reload());
 reconnectButton.addEventListener('click', () => window.location.reload());
 noticeClose.addEventListener('click', clearNotice);
 openSettingsButton.addEventListener('click', openSettings);
+openReviewButton.addEventListener('click', () => { void openReview(); });
 newGameButton.addEventListener('click', () => { void newGameFromButton(); });
 cancelButton.addEventListener('click', () => { void cancelAi(); });
 resumeAiButton.addEventListener('click', () => { void resumeAi(); });
@@ -1611,7 +1859,38 @@ hintCancelButton.addEventListener('click', () => { void cancelHint(); });
 settingsClose.addEventListener('click', closeSettings);
 settingsCancel.addEventListener('click', closeSettings);
 settingsApply.addEventListener('click', () => { void applySettings(); });
-openReviewButton.addEventListener('click', () => { /* enabled with review milestone */ });
+reviewClose.addEventListener('click', closeReview);
+reviewFirst.addEventListener('click', () => setReviewStep(0));
+reviewPrev.addEventListener('click', () => setReviewStep(reviewStepValue - 1));
+reviewNext.addEventListener('click', () => setReviewStep(reviewStepValue + 1));
+reviewLast.addEventListener('click', () => {
+  if (reviewRecord) setReviewStep(reviewRecord.moves.length);
+});
+reviewToggleSource.addEventListener('click', toggleReviewSource);
+reviewDialog.addEventListener('close', () => {
+  reviewRecord = null;
+  currentRecord = null;
+  reviewShowingPrevious = false;
+  reviewHasPrevious = false;
+  reviewMoveButtons = [];
+  if (!openReviewButton.hidden && !openReviewButton.disabled) openReviewButton.focus();
+});
+reviewDialog.addEventListener('keydown', (event) => {
+  if (!reviewDialog.open) return;
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault();
+    setReviewStep(reviewStepValue - 1);
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault();
+    setReviewStep(reviewStepValue + 1);
+  } else if (event.key === 'Home') {
+    event.preventDefault();
+    setReviewStep(0);
+  } else if (event.key === 'End') {
+    event.preventDefault();
+    if (reviewRecord) setReviewStep(reviewRecord.moves.length);
+  }
+});
 undoButton.addEventListener('click', () => { void undoMove(); });
 hintButton.addEventListener('click', () => { /* enabled with hint milestone */ });
 

@@ -22,7 +22,7 @@
         </div>
         <div class="topbar-meta">
           <span class="engine-pill" data-testid="server-info">正在连接…</span>
-          <button class="btn btn-quiet" type="button" data-testid="open-review" hidden>复盘</button>
+          <button class="btn btn-quiet" type="button" data-testid="open-review" disabled>复盘</button>
           <button class="btn btn-quiet" type="button" data-testid="open-settings" disabled>设置</button>
         </div>
       </header>
@@ -229,11 +229,11 @@
                 </div>
               </div>
               <div class="review-controls" role="group" aria-label="回放控制">
-                <button class="btn btn-quiet" type="button" data-testid="review-first" aria-label="第一手">⏮</button>
+                <button class="btn btn-quiet" type="button" data-testid="review-first" aria-label="回到开局">⏮</button>
                 <button class="btn btn-quiet" type="button" data-testid="review-prev" aria-label="上一手">◀</button>
                 <span class="review-step" data-testid="review-step" aria-live="polite">第 0 / 0 手</span>
                 <button class="btn btn-quiet" type="button" data-testid="review-next" aria-label="下一手">▶</button>
-                <button class="btn btn-quiet" type="button" data-testid="review-last" aria-label="最后一手">⏭</button>
+                <button class="btn btn-quiet" type="button" data-testid="review-last" aria-label="跳到最后一手">⏭</button>
               </div>
               <p class="review-summary" data-testid="review-summary"></p>
             </div>
