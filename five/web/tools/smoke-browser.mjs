@@ -313,6 +313,8 @@ const SNAPSHOT_EXPR = `(() => {
     settingsDisabled: disabled('open-settings'),
     newGameDisabled: disabled('new-game-button'),
     newGameText: text('new-game-button'),
+    newGamePrimary: !!q('[data-testid="new-game-button"]')?.classList.contains('btn-primary'),
+    undoPrimary: !!q('[data-testid="undo-button"]')?.classList.contains('btn-primary'),
     noticeHidden: hidden('notice'),
     noticeKind: q('[data-testid="notice"]')?.dataset.kind ?? null,
     noticeText: text('notice-text'),
@@ -622,6 +624,7 @@ async function main() {
     assert(initial.players.includes('黑 人类') && initial.players.includes('白 AI'), `players info (${initial.players})`);
     assert(initial.points === 225 && initial.occupied.empty === 225 && initial.occupied.legal === 225, `225-point accessible board mirror (${JSON.stringify(initial.occupied)})`);
     assert(initial.undoDisabled === true && initial.hintButtonDisabled === false && initial.reviewDisabled === false, 'initial control availability');
+    assert(initial.undoPrimary === false && initial.newGamePrimary === false, 'normal turns do not emphasize undo or new game');
     assert(initial.undoHidden === false && initial.hintButtonHidden === false && initial.reviewHidden === false, 'undo/hint/review entries visible');
     assert(initial.duplicateTestIds.length === 0, `data-testid values are unique (${initial.duplicateTestIds.join(',')})`);
     assert(initial.settingsOpen === false, 'settings dialog starts closed');
@@ -783,6 +786,7 @@ async function main() {
     assert(s.title === '黑方获胜' && s.sub.includes('黑方获胜') && s.sub.includes('五连'), `game-over wording (${s.title} / ${s.sub})`);
     assert(s.badge === '已结束' && s.moves === '9' && s.occupied.black === 5 && s.occupied.white === 4, `game-over state (${s.badge}, ${s.moves}, ${JSON.stringify(s.occupied)})`);
     assert(s.newGameText === '再来一局' && s.undoDisabled === false, 'game over exposes rematch/undo');
+    assert(s.newGamePrimary === true && s.undoPrimary === false, 'game over emphasizes rematch and keeps undo secondary');
     const shotWinA = await writeShot(cdp, args.outDir, 'p3a-gameover-a-ink.png');
     const gameOverVersion = s.stateVersion;
     const compactShots = [];

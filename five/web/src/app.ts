@@ -555,6 +555,7 @@ function applyControls(): void {
   hintButton.textContent = hintResult ? '重新提示' : '提示';
   newGameButton.disabled = !ready || !lastState;
   newGameButton.textContent = lastState?.phase === 'game_over' ? '再来一局' : '新对局';
+  newGameButton.classList.toggle('btn-primary', lastState?.phase === 'game_over');
   newGameButton.title = !ready ? '请等待当前操作完成' : '';
   if (noticeCard.hidden) noticeDetail.hidden = true;
   renderHintCard();
