@@ -565,6 +565,7 @@ async function main() {
   const consoleErrors = [];
   const ws = { sent: 0, received: 0 };
   let shotDisconnected = null;
+  let shotWhiteWin = null;
   let reviewPreviousSucceeded = false;
   try {
     profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'five-smoke-'));
@@ -887,10 +888,30 @@ async function main() {
     await waitFor(cdp, 'review closed after previous', (x) => !x.reviewOpen);
     reviewPreviousSucceeded = true;
 
+    // ---------- 7a2. local two-human game where white wins ----------
+    await openSettings(cdp);
+    await setSelect(cdp, 'setting-side', 'local');
+    const beforeWhiteLocal = (await snapshot(cdp)).appSession;
+    await clickTestId(cdp, 'settings-apply');
+    s = await waitFor(cdp, 'local white-win game', (x) => !x.settingsOpen && x.phase === 'human_turn' && x.moves === '0'
+      && x.appSession !== beforeWhiteLocal && x.players.includes('黑 人类 / 白 人类'), 8000);
+    const whiteLocalSession = s.appSession;
+    const whiteWinMoves = [[0, 0], [2, 2], [0, 1], [3, 3], [0, 2], [4, 4], [0, 3], [5, 5], [1, 0], [6, 6]];
+    let whiteExpected = 0;
+    for (const [x, y] of whiteWinMoves) {
+      await clickBoardPoint(cdp, x, y);
+      whiteExpected += 1;
+      s = await waitFor(cdp, `white-win move ${whiteExpected}`, (z) => z.moves === String(whiteExpected) && z.appSession === whiteLocalSession, 5000);
+    }
+    s = await waitFor(cdp, 'white win', (z) => z.phase === 'game_over', 5000);
+    assert(s.title === '白方获胜' && s.sub.includes('白方获胜') && s.sub.includes('五连') && s.badge === '已结束'
+      && s.moves === '10' && s.occupied.black === 5 && s.occupied.white === 5, `white-win wording/state (${s.title}/${s.sub}/${s.moves})`);
+    shotWhiteWin = await writeShot(cdp, args.outDir, 'p3a-gameover-white-a-ink.png');
+
     // ---------- 7b. AI-first game (human plays white): hello settings drive auto request_ai ----------
     await openSettings(cdp);
-    await setSelect(cdp, 'setting-difficulty', 'easy');
     await setSelect(cdp, 'setting-side', 'white');
+    await setSelect(cdp, 'setting-difficulty', 'easy');
     const beforeWhiteSession = (await snapshot(cdp)).appSession;
     await clickTestId(cdp, 'settings-apply');
     s = await waitFor(cdp, 'AI-first human-white game', (x) => !x.settingsOpen && x.phase === 'human_turn' && x.moves === '1'
@@ -959,7 +980,7 @@ async function main() {
     assert(!s.storageDump.includes(gateway.token) && !s.bodyText.includes(gateway.token) && !s.url.includes(gateway.token), 'token absent from storage/UI/URL at end');
     assert(!logs.join('\n').includes(gateway.token), 'gateway logs contain no bootstrap token');
     assert(!logs.join('\n').includes('five-token='), 'gateway logs contain no bootstrap URL');
-    const shots = [shotTurnA, shotSettingsA, shotSettingsB, shotTurnB, shotTurnC, shotThinkingB, shotReviewB, shotHintB, shotWinA, shotWinB, shotWinC, shotReviewWin, ...compactShots, errorShot];
+    const shots = [shotTurnA, shotSettingsA, shotSettingsB, shotTurnB, shotTurnC, shotThinkingB, shotReviewB, shotHintB, shotWinA, shotWinB, shotWinC, shotReviewWin, shotWhiteWin, ...compactShots, errorShot];
     if (shotDisconnected) shots.push(shotDisconnected);
     console.log(`SMOKE chrome=${chromePath}`);
     console.log(`SMOKE gateway=${gateway.origin}/ (bound=${gateway.host}, ephemeral port)`);
@@ -968,6 +989,7 @@ async function main() {
     console.log(`SMOKE m1 progressUpdates=${mediumProgress.uniqueStats} candidatesSeen=${mediumProgress.candidatesSeen} threads=2`);
     console.log('SMOKE gameplay keyboardMove=true mouseMove=true aiThinkingCancelResume=true undo=true');
     console.log(`SMOKE hint review gameOver=true reviewMoves=9 previousGame=${reviewPreviousSucceeded ? 'ok' : 'fail'}`);
+    console.log('SMOKE whiteWin=true aiFirstWhite=true');
     console.log(`SMOKE sidecarKill=${killed.length > 0 ? 'ok' : 'skipped'} reconnect=${process.platform === 'win32' ? 'ok' : 'skipped'}`);
     if (killed.length > 0) console.log('SMOKE disconnectedMirror legalTrue=0 legalAria=0 activationBlocked=true');
     console.log(`SMOKE normalConsoleErrors=${normalConsoleErrors} totalConsoleErrors=${consoleErrors.length} tokenLeaks=0`);
