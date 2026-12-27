@@ -166,11 +166,17 @@ const SNAPSHOT_EXPR = `(() => {
   }
   const points = qa('.board-point');
   const occupied = { black: 0, white: 0, empty: 0, legal: 0 };
+  let mirrorLegalTrue = 0;
+  let mirrorLegalAria = 0;
+  let mirrorAriaDisabled = 0;
   for (const p of points) {
     const c = p.dataset.color;
     if (c === 'black') occupied.black += 1;
     else if (c === 'white') occupied.white += 1;
     else { occupied.empty += 1; if (p.dataset.legal === 'true') occupied.legal += 1; }
+    if (p.dataset.legal === 'true') mirrorLegalTrue += 1;
+    if ((p.getAttribute('aria-label') ?? '').includes('可落子')) mirrorLegalAria += 1;
+    if (p.getAttribute('aria-disabled') === 'true') mirrorAriaDisabled += 1;
   }
   const active = document.activeElement;
   const rd = q('[data-testid="review-dialog"]');
@@ -247,6 +253,9 @@ const SNAPSHOT_EXPR = `(() => {
     lockSub: text('board-lock-sub'),
     points: points.length,
     occupied,
+    mirrorLegalTrue,
+    mirrorLegalAria,
+    mirrorAriaDisabled,
     focusTag: active?.tagName ?? null,
     focusX: active?.dataset?.x ?? null,
     focusY: active?.dataset?.y ?? null,
@@ -825,8 +834,16 @@ async function main() {
     if (process.platform === 'win32') {
       killed = killOwnSidecars();
       assert(killed.length > 0, 'killed the in-process gateway sidecar for disconnect test');
-      s = await waitFor(cdp, 'disconnect state', (x) => x.appState === 'error' && x.title === '连接已断开' && x.boardLockHidden === false && x.serverInfo === '未连接' && x.settingsDisabled === true, 8000);
+      s = await waitFor(cdp, 'disconnect state', (x) => x.appState === 'error' && x.title === '连接已断开' && x.boardLockHidden === false && x.serverInfo === '未连接' && x.settingsDisabled === true
+        && x.mirrorLegalTrue === 0 && x.mirrorLegalAria === 0 && x.mirrorAriaDisabled === x.points, 8000);
       assert(s.lockTitle.includes('连接已断开') && s.badge === '已断开', `disconnect overlay wording (${s.lockTitle}/${s.badge})`);
+      assert(s.mirrorLegalTrue === 0 && s.mirrorLegalAria === 0 && s.mirrorAriaDisabled === 225, `disconnected mirror exposes no legal moves (legalTrue=${s.mirrorLegalTrue}, legalAria=${s.mirrorLegalAria}, ariaDisabled=${s.mirrorAriaDisabled})`);
+      const movesBeforeDisconnectClick = s.moves;
+      const versionBeforeDisconnectClick = s.stateVersion;
+      await evaluate(cdp, `(() => { const e = document.querySelector('.board-point[data-color="empty"]'); if (e) e.click(); return true; })()`);
+      await sleep(150);
+      s = await snapshot(cdp);
+      assert(s.appState === 'error' && s.moves === movesBeforeDisconnectClick && s.stateVersion === versionBeforeDisconnectClick, 'disconnected mirror activation does not enter move logic');
       for (let i = 0; i < 60 && gateway.activeChildren > 0; i += 1) await sleep(100);
       assert(gateway.activeChildren === 0, `sidecar reaped after crash (activeChildren=${gateway.activeChildren})`);
       shotDisconnected = await writeShot(cdp, args.outDir, 'p3a-disconnected-a-ink.png');
@@ -880,6 +897,7 @@ async function main() {
     console.log('SMOKE gameplay keyboardMove=true mouseMove=true aiThinkingCancelResume=true undo=true');
     console.log(`SMOKE hint review gameOver=true reviewMoves=9 previousGame=${reviewPreviousSucceeded ? 'ok' : 'fail'}`);
     console.log(`SMOKE sidecarKill=${killed.length > 0 ? 'ok' : 'skipped'} reconnect=${process.platform === 'win32' ? 'ok' : 'skipped'}`);
+    if (killed.length > 0) console.log('SMOKE disconnectedMirror legalTrue=0 legalAria=0 activationBlocked=true');
     console.log(`SMOKE normalConsoleErrors=${normalConsoleErrors} totalConsoleErrors=${consoleErrors.length} tokenLeaks=0`);
     console.log(`SMOKE buttonReadability=${readability.map((r) => `${r.themeId}[hover=${r.hover.toFixed(2)},active=${r.active.toFixed(2)},focus=${r.focus.toFixed(2)}]`).join(' ')}`);
     console.log(`SMOKE screenshots=${shots.filter(Boolean).join(' | ')}`);

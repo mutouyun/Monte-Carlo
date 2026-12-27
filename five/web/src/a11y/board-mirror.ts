@@ -90,18 +90,18 @@ export class BoardMirror {
         const button = this.buttons.get(key);
         if (!button) continue;
         const cell = describe(x, y);
-        this.info.set(key, cell);
+        const effectiveLegal = interactive && cell.legal;
+        this.info.set(key, { ...cell, legal: effectiveLegal });
         const color = cells[y * size + x] ?? cell.color;
         const state = color === 'black' ? '黑子' : color === 'white' ? '白子' : '空点';
         const extra: string[] = [];
         if (cell.lastMove) extra.push('末手');
         if (cell.forbidden) extra.push(`禁手：${cell.forbidden}`);
-        else if (color === null && !cell.legal) extra.push('不可落子');
-        if (color === null && cell.legal) extra.push('可落子');
+        else if (color === null && interactive) extra.push(effectiveLegal ? '可落子' : '不可落子');
         const label = `${columnName(x)}${y + 1}，${state}${extra.length ? `，${extra.join('，')}` : ''}`;
         button.setAttribute('aria-label', label);
-        button.setAttribute('aria-disabled', interactive && cell.legal ? 'false' : 'true');
-        button.dataset.legal = cell.legal ? 'true' : 'false';
+        button.setAttribute('aria-disabled', effectiveLegal ? 'false' : 'true');
+        button.dataset.legal = effectiveLegal ? 'true' : 'false';
         button.dataset.color = color ?? 'empty';
         button.tabIndex = x === this.cursorX && y === this.cursorY ? 0 : -1;
       }

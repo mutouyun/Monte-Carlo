@@ -440,6 +440,7 @@ function applyStatus(view: StatusView): void {
 function interactiveBoard(): boolean {
   return !!lastState
     && appPhase === 'ready'
+    && !disconnected
     && !busyNewGame
     && !undoInFlight
     && lastState.phase === 'human_turn';
@@ -1895,10 +1896,12 @@ client.onEvent('closed', () => {
   cancelPending = false;
   aiThinking = null;
   stopAiClock();
+  resetHint();
   if (settingsDialog.open) settingsDialog.close();
   if (reviewDialog.open) reviewDialog.close();
   if (confirmDialog.open) finishConfirm(false);
   applyStatus(failureView({ code: 'transport_closed', message: 'connection closed', retryable: true }));
+  applyControls();
   announce('连接已断开。当前对局无法恢复。', true);
 });
 
