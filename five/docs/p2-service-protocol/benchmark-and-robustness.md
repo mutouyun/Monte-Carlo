@@ -15,18 +15,19 @@
 
 | 工作负载 | 延迟 p50 / p95 (ms) | 模拟数 | 节点数 | nps (中位) | 备注 |
 |---|---|---|---|---|---|
-| sims_200_t1_tactical | 436.35 / 471.07 | 200 | 201 | 459 | 默认战术 rollout；固定预算精确 |
-| sims_200_t1_uniform | 354.54 / 367.80 | 200 | 201 | 565 | 仅对照（均匀随机 rollout） |
-| sims_1000_t4_tactical | 728.86 / 793.08 | 1000 | 1001 | 1374 | root-parallel 4 线程树合并 |
-| time_200ms_t1_tactical | 200.98 / 202.68 | ~87（中位） | ~88 | 433 | 软时间上限，实际略超 <3ms |
-| selfplay_fixed_seed_32sims | 每手 p50 78.17ms（整局合计 2989.9ms） | 1248（39 手） | — | — | 结果 black 胜，final_hash 见 JSON |
+| sims_200_t1_tactical | 482.49 / 504.83 | 200 | 201 | 415 | 默认战术 rollout；固定预算精确 |
+| sims_200_t1_uniform | 346.52 / 379.25 | 200 | 201 | 578 | 仅对照（均匀随机 rollout） |
+| sims_1000_t4_tactical | 806.79 / 1074.08 | 1000 | 1001 | 1241 | root-parallel 4 线程树合并 |
+| time_200ms_t1_tactical | 201.42 / 203.06 | ~78（中位） | ~79 | 388 | 软时间上限，实际略超 <4ms |
+| selfplay_fixed_seed_32sims | 每手 p50 104.10ms（整局合计 3678.0ms） | 1248（39 手） | — | — | 结果 black 胜，final_hash `f397ab56c9dc1b87` |
 
 说明：
 
 - 延迟是 `engine->search()` 的墙钟时间；`nps = simulations*1000/elapsed_ms` 与结果统计一致。
 - `max_simulations` 为硬上限（`simulations` 精确等于预算；overshoot_bound=0）；`time_limit_ms` 为软上限（每步模拟前检查，单次 rollout 可能略超）。
-- tactical 比 uniform 慢约 23%（每步 `winning_moves` 扫描 + 局部密度加权），换取 8/8 固定战术集通过。固定战术集在 `p2.classic_mcts` 与 AI 独立 harness 均通过（8/8，1000–3000 模拟/例，seed=20261227，threads=1），实际运行见 `_team/reports/five-p2/results/`。
-- 内存：进程峰值工作集约 **6.2 MB**（工具本身包含 core/search/service；不含旧引擎）。
+- tactical 比 uniform 慢约 28%（每步 `winning_moves` 扫描 + 局部密度加权），换取 8/8 固定战术集通过。固定战术集在 `p2.classic_mcts` 与 AI 独立 harness 均通过（8/8，1000–3000 模拟/例，seed=20261227，threads=1），实际运行见 `_team/reports/five-p2/results/`。
+- 内存：进程峰值工作集约 **5.7 MB**（工具本身包含 core/search/service；不含旧引擎）。
+- 以上为提交 `b98bd4e` 干净工作树（`git_dirty=false`）的最终基准；同机 WIP 首轮数值（tactical p50 436ms/459 nps）受调度噪声影响略低，归档以 `results/p2-bench.json` 为准。
 
 ## 与 P0 旧 MCTS 对照（同一机器，归档数据）
 
@@ -38,15 +39,15 @@ P0 归档（`_team/reports/five-p0-baseline/results/bench*.txt`，旧 `five_benc
 
 结论（如实）：
 
-- **不宣称 P2 比 P0 更快**：P2 ClassicMctsEngine 是单线程可复现的经典 MCTS 基线，tactical 单线程约 459 sims/s（200 模拟 p50 436ms）；uniform 565 sims/s；4 线程约 1374 sims/s。相对 P0 旧多线程 urgency MCTS 的 rollouts/s 数值较低，主要来自稳健的 RuleSet 调用、tactical 扫描、Position 拷贝与单线程默认预算。
+- **不宣称 P2 比 P0 更快**：P2 ClassicMctsEngine 是单线程可复现的经典 MCTS 基线，tactical 单线程约 415 sims/s（200 模拟 p50 482ms）；uniform 578 sims/s；4 线程约 1241 sims/s。相对 P0 旧多线程 urgency MCTS 的 rollouts/s 数值较低，主要来自稳健的 RuleSet 调用、tactical 扫描、Position 拷贝与单线程默认预算。
 - 相对 P1 单线程 random_playout（181–499 局/s）不可直接换算为 MCTS 模拟数；P1 性能回归门禁（`p1-gate.ps1`）仍独立有效。
-- P2 验收不以“绝对速度超过 P0”为门禁；门禁是：8/8 战术固定局面（固定 seed/预算）、固定 seed 自对弈可复现（着法/hash/结果逐位一致）、预算/取消/统计契约、协议/schema 契约、legacy 适配器冒烟与 P0/P1 回归。延迟/节点/步数作为**基线归档**，供 P4 PUCT 优化与 QA 设定回归阈值；建议 QA 至少锁定：tactical 8/8、自对弈 digest 相同、200 模拟 p95 不超过例如 3000ms（本机基线路径留 6× 余量，P2 实测 471ms）与 time_limit 软超不超过 2×（实测 ~201ms/200ms）。
+- P2 验收不以“绝对速度超过 P0”为门禁；门禁是：8/8 战术固定局面（固定 seed/预算）、固定 seed 自对弈可复现（着法/hash/结果逐位一致）、预算/取消/统计契约、协议/schema 契约、legacy 适配器冒烟与 P0/P1 回归。延迟/节点/步数作为**基线归档**，供 P4 PUCT 优化与 QA 设定回归阈值；建议 QA 至少锁定：tactical 8/8、自对弈 digest 相同、200 模拟 p95 不超过例如 3000ms（本机基线路径留 6× 余量，P2 实测 505ms）与 time_limit 软超不超过 2×（实测 ~201ms/200ms）。
 
 ## 健壮性：ASAN / TSAN / 线程生命周期
 
 - **ASAN（实际执行，非“未跑声明”）**：使用 VS Build Tools 自带 **clang-cl 20.1.8**，直接以 `/std:c++17 /EHsc /O1 /MD /fsanitize=address` 构建并运行（CMake 的 MSVC-like 链接包装在此工具链下不接受 lld-link 的 `/fsanitize=address`，故用 clang-cl 驱动直接编译链接；运行时需把 `VC\Tools\Llvm\x64\lib\clang\20\lib\windows\clang_rt.asan_dynamic-x86_64.dll` 所在目录加入 PATH）：
   - `tests/service_protocol_test.cpp` + 全部 core/search/service 源：**`service_protocol_test PASS`，exit 0，ASAN 无报告**（覆盖 hello/会话/事件/undo/重开/终局/和棋/模型回退/协议错误等完整流程；含异步搜索线程/取消/接管）。
-  - `tests/classic_mcts_test.cpp`（可选同法构建）：见 `_team/reports/five-p2/results/asan-summary.txt` 追加记录（若该次未成功运行，报告中会如实写明，不影响已通过的 protocol ASAN）。
+  - `tests/classic_mcts_test.cpp`（同法构建）：**`classic_mcts_test PASS`，exit 0，ASAN 无报告**（含 8/8 战术集、固定 seed 自对弈 `plies=39 result=black hash=f397ab56c9dc1b87`、线程 1/2/4、取消/deadline、解析/回退与服务内 mock 引擎/模型测试）。日志摘要见 `_team/reports/five-p2/results/asan-summary.txt`。
   - 说明：Release `/MD` 路线可行；Debug `/MDd` 被 clang-cl ASAN 拒绝（AddressSanitizer 不支持 debug runtime），这是 ENV 限制，不是代码失败。
 - **TSAN**：Windows 上不可用（工具链没有可用的 ThreadSanitizer 运行时）；**不声称 TSAN 通过**。等价检查：
   - 并发压力测试 `p2.service_concurrency`：两客户端并发搜索并且只取消一个、4 客户端×多轮 session 压力、思考中断开清理、8 轮重开/取消/悔棋循环；均通过。
