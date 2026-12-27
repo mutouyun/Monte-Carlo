@@ -1,0 +1,3461 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:five:protocol:v1:schema",
+  "title": "five P2 protocol v1 canonical JSON Schema (1.0.1, G1-G6 final)",
+  "description": "Canonical protocol v1 schema owned by the C++ protocol owner (schema revision 1.0.1, 2026-12-27): G1 StateSnapshot.move_count, G2 generic unknown-command error response, G3 undo response full state, G4 limits_applied limits table, G5 optional per-move search trace and nullable GameRecord identity fields, G6 closed-value enums. reason/draw_reason/error.code remain extensible strings: clients MUST tolerate unknown values. Inbound objects are tolerant of unknown fields.",
+  "$defs": {
+    "Coord": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "ProtocolError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "details": {
+          "type": "object"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "state_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ]
+    },
+    "SearchConfig": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "engine_id": {
+          "type": "string"
+        },
+        "evaluator_id": {
+          "type": "string"
+        },
+        "model_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "difficulty": {
+          "type": "string"
+        },
+        "time_limit_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_simulations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_depth": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "threads": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seed": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "description": "uint64 decimal string (provisional; see decisions D-08)"
+        },
+        "max_candidates": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "engine_options": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "PlayerSpec": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "human",
+            "ai"
+          ]
+        },
+        "difficulty": {
+          "type": "string"
+        },
+        "search": {
+          "$ref": "#/$defs/SearchConfig"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "type"
+      ]
+    },
+    "PlayerPatch": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "human",
+            "ai"
+          ]
+        },
+        "difficulty": {
+          "type": "string"
+        },
+        "search": {
+          "$ref": "#/$defs/SearchConfig"
+        }
+      },
+      "additionalProperties": true
+    },
+    "SessionInfo": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "state_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "session_id",
+        "state_version"
+      ]
+    },
+    "DifficultyInfo": {
+      "type": "object",
+      "properties": {
+        "difficulty_id": {
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "engine_id": {
+          "type": "string"
+        },
+        "model_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "search": {
+          "$ref": "#/$defs/SearchConfig"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "difficulty_id",
+        "display_name"
+      ]
+    },
+    "RuleInfo": {
+      "type": "object",
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "rule_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "config_schema_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "api_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "capabilities": {
+          "type": "object",
+          "properties": {
+            "min_board_size": {
+              "type": "integer",
+              "minimum": 5
+            },
+            "max_board_size": {
+              "type": "integer",
+              "minimum": 5
+            },
+            "min_win_length": {
+              "type": "integer",
+              "minimum": 3
+            },
+            "max_win_length": {
+              "type": "integer",
+              "minimum": 3
+            },
+            "draw_modes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "first_players": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "forbidden_modes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "openings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "configurable_overline_win": {
+              "type": "boolean"
+            },
+            "has_forbidden": {
+              "type": "boolean"
+            },
+            "has_opening": {
+              "type": "boolean"
+            },
+            "supports_draw": {
+              "type": "boolean"
+            },
+            "symmetry_group": {
+              "type": "string"
+            },
+            "action_kind": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "min_board_size",
+            "max_board_size",
+            "min_win_length",
+            "max_win_length",
+            "draw_modes",
+            "first_players",
+            "forbidden_modes",
+            "openings"
+          ]
+        },
+        "config_schema": {
+          "type": "object"
+        },
+        "default_config": {
+          "type": "object"
+        },
+        "default_config_hash": {
+          "type": "string"
+        },
+        "config_hash_alg": {
+          "type": "string"
+        },
+        "presets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "config": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "id",
+              "display_name",
+              "config"
+            ]
+          }
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "rule_id",
+        "rule_version",
+        "display_name",
+        "capabilities",
+        "config_schema",
+        "default_config"
+      ]
+    },
+    "EngineInfo": {
+      "type": "object",
+      "properties": {
+        "engine_id": {
+          "type": "string"
+        },
+        "engine_version": {
+          "type": "string"
+        },
+        "api_version": {
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "capabilities": {
+          "type": "object",
+          "properties": {
+            "depth_semantics": {
+              "type": "string",
+              "enum": [
+                "upper_bound",
+                "exact",
+                "not_applicable"
+              ]
+            },
+            "uses_evaluator": {
+              "type": "boolean"
+            },
+            "requires_value": {
+              "type": "boolean"
+            },
+            "requires_policy": {
+              "type": "boolean"
+            },
+            "supports_cancel": {
+              "type": "boolean"
+            },
+            "supports_deadline": {
+              "type": "boolean"
+            },
+            "supports_progress": {
+              "type": "boolean"
+            },
+            "max_simulations_overshoot_bound": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "selection_policy": {
+              "type": "string"
+            },
+            "option_schema": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "default_value": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true,
+                "required": [
+                  "name",
+                  "type"
+                ]
+              }
+            },
+            "threads_supported": {
+              "type": "boolean"
+            },
+            "determinism_profile": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "depth_semantics"
+          ]
+        },
+        "defaults": {
+          "$ref": "#/$defs/SearchConfig"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "engine_id",
+        "engine_version",
+        "display_name",
+        "capabilities"
+      ]
+    },
+    "ModelInfo": {
+      "type": "object",
+      "properties": {
+        "model_id": {
+          "type": "string"
+        },
+        "model_version": {
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "unavailable_reason": {
+          "type": "string"
+        },
+        "input_encoding_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "model_sha256": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "backend_id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "model_id",
+        "model_version",
+        "display_name",
+        "available"
+      ]
+    },
+    "ServerLimits": {
+      "type": "object",
+      "properties": {
+        "time_ms": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "default": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "min",
+            "max",
+            "default"
+          ]
+        },
+        "max_simulations": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "min",
+            "max"
+          ]
+        },
+        "max_depth": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "min",
+            "max"
+          ]
+        },
+        "threads": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "min",
+            "max"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "time_ms",
+        "max_simulations",
+        "max_depth",
+        "threads"
+      ]
+    },
+    "GameSpec": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "rule_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rule_config": {
+          "type": "object"
+        },
+        "config_hash": {
+          "type": "string"
+        },
+        "config_hash_alg": {
+          "type": "string"
+        },
+        "hash_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "input_encoding_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "api_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "players": {
+          "type": "object",
+          "properties": {
+            "black": {
+              "$ref": "#/$defs/PlayerSpec"
+            },
+            "white": {
+              "$ref": "#/$defs/PlayerSpec"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "black",
+            "white"
+          ]
+        },
+        "first_player": {
+          "type": "string",
+          "enum": [
+            "black",
+            "white"
+          ]
+        },
+        "search": {
+          "$ref": "#/$defs/SearchConfig"
+        },
+        "seed": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "description": "uint64 decimal string (provisional; see decisions D-08)"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "rule_id",
+        "rule_config",
+        "players"
+      ]
+    },
+    "HelloCommandPayload": {
+      "type": "object",
+      "properties": {
+        "protocol_version": {
+          "type": "string"
+        },
+        "client": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "name",
+            "version"
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "accept_encodings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "protocol_version",
+        "client",
+        "capabilities"
+      ]
+    },
+    "HelloResponseData": {
+      "type": "object",
+      "properties": {
+        "protocol_version": {
+          "type": "string"
+        },
+        "server": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "name",
+            "version"
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "session": {
+          "$ref": "#/$defs/SessionInfo"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleInfo"
+          }
+        },
+        "engines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EngineInfo"
+          }
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModelInfo"
+          }
+        },
+        "difficulties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DifficultyInfo"
+          }
+        },
+        "default_game": {
+          "$ref": "#/$defs/GameSpec"
+        },
+        "limits": {
+          "$ref": "#/$defs/ServerLimits"
+        },
+        "feature_flags": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "protocol_version",
+        "server",
+        "capabilities",
+        "rules",
+        "engines",
+        "models",
+        "limits"
+      ]
+    },
+    "MoveRecord": {
+      "type": "object",
+      "properties": {
+        "ply": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "color": {
+          "type": "string",
+          "enum": [
+            "black",
+            "white"
+          ]
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "human",
+            "ai"
+          ]
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "visits": {
+          "type": "array",
+          "description": "Optional per-AI-move sparse root visit trace: [[action_index, visits], ...] for the top reported candidates (up to max_candidates). Present only on AI-sourced moves.",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "root_value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Optional per-AI-move root value in [-1,1] from the mover perspective."
+        },
+        "simulations": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Optional per-AI-move simulations spent for this move."
+        },
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Optional per-AI-move elapsed search time in milliseconds."
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "ply",
+        "color",
+        "x",
+        "y",
+        "source"
+      ]
+    },
+    "SearchStats": {
+      "type": "object",
+      "properties": {
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "simulations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evaluations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nodes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nps": {
+          "type": "number"
+        },
+        "threads_effective": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seed_used": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "description": "uint64 decimal string (provisional; see decisions D-08)"
+        },
+        "engine_id": {
+          "type": "string"
+        },
+        "engine_version": {
+          "type": "string"
+        },
+        "evaluator_id": {
+          "type": "string"
+        },
+        "evaluator_version": {
+          "type": "string"
+        },
+        "model_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_version": {
+          "type": "string"
+        },
+        "model_sha256": {
+          "type": "string"
+        },
+        "fallback_used": {
+          "type": "boolean"
+        },
+        "fallback_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "elapsed_ms",
+        "simulations",
+        "nodes",
+        "depth",
+        "nps",
+        "engine_id"
+      ]
+    },
+    "Candidate": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "visits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "q": {
+          "type": "number"
+        },
+        "prior": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "ForbiddenPoint": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "reason_text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "x",
+        "y",
+        "reason_code"
+      ]
+    },
+    "GameResult": {
+      "type": "object",
+      "properties": {
+        "state_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "winner": {
+          "type": "string",
+          "enum": [
+            "black",
+            "white",
+            "draw"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "draw_reason": {
+          "type": "string"
+        },
+        "winning_cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Coord"
+          }
+        },
+        "foul": {
+          "type": "object",
+          "properties": {
+            "player": {
+              "type": "string",
+              "enum": [
+                "black",
+                "white"
+              ]
+            },
+            "move": {
+              "$ref": "#/$defs/Coord"
+            },
+            "reason_code": {
+              "type": "string"
+            },
+            "reason_text": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "player",
+            "move",
+            "reason_code"
+          ]
+        },
+        "reason_text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "state_version",
+        "winner",
+        "reason"
+      ]
+    },
+    "StateSnapshot": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string"
+        },
+        "state_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "rule_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rule_config": {
+          "type": "object"
+        },
+        "config_hash": {
+          "type": "string"
+        },
+        "config_hash_alg": {
+          "type": "string"
+        },
+        "hash_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "position_hash": {
+          "type": "string"
+        },
+        "geometry": {
+          "type": "object",
+          "properties": {
+            "size": {
+              "type": "integer",
+              "minimum": 5
+            },
+            "win_length": {
+              "type": "integer",
+              "minimum": 3
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "size",
+            "win_length"
+          ]
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "black",
+              "white",
+              null
+            ]
+          }
+        },
+        "side_to_move": {
+          "type": "string",
+          "enum": [
+            "black",
+            "white"
+          ]
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "human_turn",
+            "ai_turn",
+            "ai_thinking",
+            "game_over"
+          ]
+        },
+        "last_move": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Coord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "move_history": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MoveRecord"
+          }
+        },
+        "legal_moves": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Coord"
+          }
+        },
+        "forbidden_points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ForbiddenPoint"
+          }
+        },
+        "players": {
+          "type": "object",
+          "properties": {
+            "black": {
+              "$ref": "#/$defs/PlayerSpec"
+            },
+            "white": {
+              "$ref": "#/$defs/PlayerSpec"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "black",
+            "white"
+          ]
+        },
+        "result": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/GameResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active_request_id": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "server_time_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "move_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of played moves (move_history length); 0 for a waiting snapshot."
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "session",
+        "state_version",
+        "rule_id",
+        "rule_version",
+        "rule_config",
+        "geometry",
+        "cells",
+        "side_to_move",
+        "phase",
+        "last_move",
+        "move_history",
+        "legal_moves",
+        "players",
+        "result",
+        "move_count"
+      ]
+    },
+    "ThinkingPayload": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "ai_move",
+            "hint",
+            "analyze"
+          ]
+        },
+        "state_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stats": {
+          "$ref": "#/$defs/SearchStats"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Candidate"
+          }
+        },
+        "best": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Coord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "request_id",
+        "purpose",
+        "state_version",
+        "elapsed_ms",
+        "stats",
+        "candidates"
+      ]
+    },
+    "SearchFinishedPayload": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "ai_move",
+            "hint",
+            "analyze"
+          ]
+        },
+        "state_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "cancelled",
+            "error"
+          ]
+        },
+        "stop_reason": {
+          "type": "string",
+          "enum": [
+            "terminal",
+            "max_simulations",
+            "time_limit",
+            "max_depth",
+            "cancelled",
+            "deadline"
+          ]
+        },
+        "cancel_cause": {
+          "type": "string",
+          "enum": [
+            "user",
+            "superseded",
+            "shutdown"
+          ]
+        },
+        "best": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Coord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Candidate"
+          }
+        },
+        "stats": {
+          "$ref": "#/$defs/SearchStats"
+        },
+        "root_value": {
+          "type": "number"
+        },
+        "pv": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Coord"
+          }
+        },
+        "effective_search": {
+          "$ref": "#/$defs/SearchConfig"
+        },
+        "limits_applied": {
+          "type": "object",
+          "description": "Server-enforced maximum limits applied to this search (time_limit_ms_max, max_simulations_max, max_depth_max, threads_max, max_candidates_max). The actual effective request configuration is in effective_search.",
+          "properties": {
+            "time_limit_ms_max": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_simulations_max": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_depth_max": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "threads_max": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_candidates_max": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": true
+        },
+        "config_hash": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/$defs/ProtocolError"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "request_id",
+        "purpose",
+        "state_version",
+        "outcome",
+        "best",
+        "candidates",
+        "stats"
+      ]
+    },
+    "MoveMadePayload": {
+      "type": "object",
+      "properties": {
+        "state_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "move": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "color": {
+              "type": "string",
+              "enum": [
+                "black",
+                "white"
+              ]
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "human",
+                "ai"
+              ]
+            },
+            "request_id": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "x",
+            "y",
+            "color",
+            "source"
+          ]
+        },
+        "stats": {
+          "$ref": "#/$defs/SearchStats"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Candidate"
+          }
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "state_version",
+        "move"
+      ]
+    },
+    "GameOverPayload": {
+      "type": "object",
+      "properties": {
+        "state_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "result": {
+          "$ref": "#/$defs/GameResult"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "state_version",
+        "result"
+      ]
+    },
+    "NewGameCommandPayload": {
+      "type": "object",
+      "properties": {
+        "game": {
+          "$ref": "#/$defs/GameSpec"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "game"
+      ]
+    },
+    "MakeMoveCommandPayload": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expected_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "x",
+        "y",
+        "expected_version"
+      ]
+    },
+    "RequestAiCommandPayload": {
+      "type": "object",
+      "properties": {
+        "expected_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "search": {
+          "$ref": "#/$defs/SearchConfig"
+        }
+      },
+      "additionalProperties": true
+    },
+    "RequestHintCommandPayload": {
+      "type": "object",
+      "properties": {
+        "expected_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "search": {
+          "$ref": "#/$defs/SearchConfig"
+        }
+      },
+      "additionalProperties": true
+    },
+    "AnalyzeCommandPayload": {
+      "type": "object",
+      "properties": {
+        "expected_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "search": {
+          "$ref": "#/$defs/SearchConfig"
+        },
+        "ply": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "CancelCommandPayload": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "all": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "UndoCommandPayload": {
+      "type": "object",
+      "properties": {
+        "plies": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expected_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "expected_version"
+      ]
+    },
+    "SetOptionsCommandPayload": {
+      "type": "object",
+      "properties": {
+        "expected_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "search": {
+          "$ref": "#/$defs/SearchConfig"
+        },
+        "players": {
+          "type": "object",
+          "properties": {
+            "black": {
+              "$ref": "#/$defs/PlayerPatch"
+            },
+            "white": {
+              "$ref": "#/$defs/PlayerPatch"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "GetStateCommandPayload": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": true
+    },
+    "GetLegalMovesCommandPayload": {
+      "type": "object",
+      "properties": {
+        "expected_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "GetRecordCommandPayload": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": true
+    },
+    "NewGameData": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/StateSnapshot"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "state"
+      ]
+    },
+    "MakeMoveData": {
+      "type": "object",
+      "properties": {
+        "state_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "state_version"
+      ]
+    },
+    "SearchRequestData": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "request_id"
+      ]
+    },
+    "CancelData": {
+      "type": "object",
+      "properties": {
+        "cancelled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "cancelled"
+      ]
+    },
+    "UndoData": {
+      "type": "object",
+      "properties": {
+        "applied_plies": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state": {
+          "$ref": "#/$defs/StateSnapshot"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "applied_plies",
+        "state_version",
+        "state"
+      ]
+    },
+    "SetOptionsData": {
+      "type": "object",
+      "properties": {
+        "search": {
+          "$ref": "#/$defs/SearchConfig"
+        },
+        "players": {
+          "type": "object",
+          "properties": {
+            "black": {
+              "$ref": "#/$defs/PlayerSpec"
+            },
+            "white": {
+              "$ref": "#/$defs/PlayerSpec"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "GetStateData": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/StateSnapshot"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "state"
+      ]
+    },
+    "GetLegalMovesData": {
+      "type": "object",
+      "properties": {
+        "state_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "side_to_move": {
+          "type": "string",
+          "enum": [
+            "black",
+            "white"
+          ]
+        },
+        "moves": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Coord"
+          }
+        },
+        "forbidden_points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ForbiddenPoint"
+          }
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "state_version",
+        "side_to_move",
+        "moves"
+      ]
+    },
+    "GameRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "type": "string"
+        },
+        "core_schema_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "protocol_version": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        },
+        "game_id": {
+          "type": "string"
+        },
+        "dataset_id": {
+          "type": "string"
+        },
+        "game_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seed": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "description": "uint64 decimal string (provisional; see decisions D-08)"
+        },
+        "started_at_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "finished_at_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "rule_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rule_config": {
+          "type": "object"
+        },
+        "config_hash": {
+          "type": "string"
+        },
+        "config_hash_alg": {
+          "type": "string"
+        },
+        "rule_config_schema_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hash_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "input_encoding_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "api_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "app_version": {
+          "type": "string"
+        },
+        "players": {
+          "type": "object",
+          "properties": {
+            "black": {
+              "$ref": "#/$defs/PlayerSpec"
+            },
+            "white": {
+              "$ref": "#/$defs/PlayerSpec"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "black",
+            "white"
+          ]
+        },
+        "first_player": {
+          "type": "string",
+          "enum": [
+            "black",
+            "white"
+          ]
+        },
+        "moves": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MoveRecord"
+          }
+        },
+        "final_state_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "result": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/GameResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "final_hash": {
+          "type": "string"
+        },
+        "search_stats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ply": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "request_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "stats": {
+                "$ref": "#/$defs/SearchStats"
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "ply",
+              "stats"
+            ]
+          }
+        },
+        "engine_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "engine_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evaluator_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evaluator_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "engine_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "model_ids": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "schema_version",
+        "protocol_version",
+        "session",
+        "rule_id",
+        "rule_version",
+        "rule_config",
+        "players",
+        "first_player",
+        "moves",
+        "final_state_version",
+        "result"
+      ]
+    },
+    "GetRecordData": {
+      "type": "object",
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/GameRecord"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "record"
+      ]
+    },
+    "cmd_hello": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "hello"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/HelloCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_hello": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "hello"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/HelloResponseData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "cmd_new_game": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "new_game"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/NewGameCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_new_game": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "new_game"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/NewGameData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "cmd_make_move": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "make_move"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/MakeMoveCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_make_move": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "make_move"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/MakeMoveData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "cmd_request_ai": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "request_ai"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/RequestAiCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_request_ai": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "request_ai"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/SearchRequestData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "cmd_request_hint": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "request_hint"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/RequestHintCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_request_hint": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "request_hint"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/SearchRequestData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "cmd_analyze": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "analyze"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AnalyzeCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_analyze": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "analyze"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/SearchRequestData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "cmd_cancel": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "cancel"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/CancelCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_cancel": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "cancel"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/CancelData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "cmd_undo": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "undo"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/UndoCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_undo": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "undo"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/UndoData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "cmd_set_options": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "set_options"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/SetOptionsCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_set_options": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "set_options"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/SetOptionsData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "cmd_get_state": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "get_state"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/GetStateCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_get_state": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "get_state"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/GetStateData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "cmd_get_legal_moves": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "get_legal_moves"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/GetLegalMovesCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_get_legal_moves": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "get_legal_moves"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/GetLegalMovesData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "cmd_get_record": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "cmd"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "get_record"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/GetRecordCommandPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_get_record": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "const": "get_record"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "data": {
+                  "$ref": "#/$defs/GetRecordData"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "data"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "$ref": "#/$defs/ProtocolError"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "ok",
+                "error"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    },
+    "evt_state": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "evt"
+        },
+        "name": {
+          "const": "state"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/StateSnapshot"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "name",
+        "payload"
+      ]
+    },
+    "evt_move_made": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "evt"
+        },
+        "name": {
+          "const": "move_made"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/MoveMadePayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "name",
+        "payload"
+      ]
+    },
+    "evt_thinking": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "evt"
+        },
+        "name": {
+          "const": "thinking"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ThinkingPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "name",
+        "payload"
+      ]
+    },
+    "evt_search_finished": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "evt"
+        },
+        "name": {
+          "const": "search_finished"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/SearchFinishedPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "name",
+        "payload"
+      ]
+    },
+    "evt_game_over": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "evt"
+        },
+        "name": {
+          "const": "game_over"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/GameOverPayload"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "name",
+        "payload"
+      ]
+    },
+    "evt_error": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "evt"
+        },
+        "name": {
+          "const": "error"
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ProtocolError"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "name",
+        "payload"
+      ]
+    },
+    "resp_error_generic": {
+      "type": "object",
+      "description": "Generic error response for unknown/unsupported command names (payload.ok=false, payload.error). Known command names also match their specific resp_* variant.",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "resp"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "session": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/ProtocolError"
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "ok",
+            "error"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "name",
+        "payload"
+      ]
+    }
+  },
+  "anyOf": [
+    {
+      "$ref": "#/$defs/cmd_hello"
+    },
+    {
+      "$ref": "#/$defs/resp_hello"
+    },
+    {
+      "$ref": "#/$defs/cmd_new_game"
+    },
+    {
+      "$ref": "#/$defs/resp_new_game"
+    },
+    {
+      "$ref": "#/$defs/cmd_make_move"
+    },
+    {
+      "$ref": "#/$defs/resp_make_move"
+    },
+    {
+      "$ref": "#/$defs/cmd_request_ai"
+    },
+    {
+      "$ref": "#/$defs/resp_request_ai"
+    },
+    {
+      "$ref": "#/$defs/cmd_request_hint"
+    },
+    {
+      "$ref": "#/$defs/resp_request_hint"
+    },
+    {
+      "$ref": "#/$defs/cmd_analyze"
+    },
+    {
+      "$ref": "#/$defs/resp_analyze"
+    },
+    {
+      "$ref": "#/$defs/cmd_cancel"
+    },
+    {
+      "$ref": "#/$defs/resp_cancel"
+    },
+    {
+      "$ref": "#/$defs/cmd_undo"
+    },
+    {
+      "$ref": "#/$defs/resp_undo"
+    },
+    {
+      "$ref": "#/$defs/cmd_set_options"
+    },
+    {
+      "$ref": "#/$defs/resp_set_options"
+    },
+    {
+      "$ref": "#/$defs/cmd_get_state"
+    },
+    {
+      "$ref": "#/$defs/resp_get_state"
+    },
+    {
+      "$ref": "#/$defs/cmd_get_legal_moves"
+    },
+    {
+      "$ref": "#/$defs/resp_get_legal_moves"
+    },
+    {
+      "$ref": "#/$defs/cmd_get_record"
+    },
+    {
+      "$ref": "#/$defs/resp_get_record"
+    },
+    {
+      "$ref": "#/$defs/evt_state"
+    },
+    {
+      "$ref": "#/$defs/evt_move_made"
+    },
+    {
+      "$ref": "#/$defs/evt_thinking"
+    },
+    {
+      "$ref": "#/$defs/evt_search_finished"
+    },
+    {
+      "$ref": "#/$defs/evt_game_over"
+    },
+    {
+      "$ref": "#/$defs/evt_error"
+    },
+    {
+      "$ref": "#/$defs/resp_error_generic"
+    }
+  ]
+}

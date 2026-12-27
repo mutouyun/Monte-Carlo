@@ -132,6 +132,87 @@ public:
         return position.position_hash();
     }
 
+    std::vector<Move> winning_line(const Position& position) const override {
+        std::vector<Move> result;
+        if (position.geometry() != geometry_) return result;
+        const std::uint32_t n = geometry_.board_size();
+        const std::uint32_t win_length = info_.config.win_length;
+        const bool overline_win = info_.config.overline_win;
+        static const int dx[4] = {1, 0, 1, 1};
+        static const int dy[4] = {0, 1, 1, -1};
+        for (std::uint32_t y = 0; y < n; ++y) {
+            for (std::uint32_t x = 0; x < n; ++x) {
+                const Stone stone = position.stone_at_xy(x, y);
+                if (stone == Stone::Empty) continue;
+                for (int d = 0; d < 4; ++d) {
+                    const int px = static_cast<int>(x) - dx[d];
+                    const int py = static_cast<int>(y) - dy[d];
+                    if (px >= 0 && py >= 0 && px < static_cast<int>(n) && py < static_cast<int>(n) &&
+                        position.stone_at_xy(static_cast<std::uint32_t>(px), static_cast<std::uint32_t>(py)) == stone) {
+                        continue;
+                    }
+                    std::vector<Move> run;
+                    int cx = static_cast<int>(x);
+                    int cy = static_cast<int>(y);
+                    while (cx >= 0 && cy >= 0 && cx < static_cast<int>(n) && cy < static_cast<int>(n) &&
+                           position.stone_at_xy(static_cast<std::uint32_t>(cx), static_cast<std::uint32_t>(cy)) == stone) {
+                        run.emplace_back(geometry_.index(static_cast<std::uint32_t>(cx), static_cast<std::uint32_t>(cy)));
+                        cx += dx[d];
+                        cy += dy[d];
+                    }
+                    const bool wins = overline_win ? (run.size() >= win_length) : (run.size() == win_length);
+                    if (wins) return run;
+                }
+            }
+        }
+        return result;
+    }
+
+    // Fast rule-layer immediate-win detector used by tactical rollouts.
+    // Scans every empty cell and the four line directions through it; the
+    // win_length/overline_win semantics are exactly those of terminal().
+    std::vector<Move> winning_moves(const Position& position, Player player) const override {
+        std::vector<Move> result;
+        if (position.geometry() != geometry_) return result;
+        if (terminal(position).is_terminal()) return result;
+        const std::uint32_t n = geometry_.board_size();
+        const std::uint32_t win_length = info_.config.win_length;
+        const bool overline_win = info_.config.overline_win;
+        const Stone stone = to_stone(player);
+        static const int dx[4] = {1, 0, 1, 1};
+        static const int dy[4] = {0, 1, 1, -1};
+        for (std::uint32_t y = 0; y < n; ++y) {
+            for (std::uint32_t x = 0; x < n; ++x) {
+                if (position.stone_at_xy(x, y) != Stone::Empty) continue;
+                bool wins = false;
+                for (int d = 0; d < 4 && !wins; ++d) {
+                    std::uint32_t left = 0;
+                    int cx = static_cast<int>(x) - dx[d];
+                    int cy = static_cast<int>(y) - dy[d];
+                    while (cx >= 0 && cy >= 0 && cx < static_cast<int>(n) && cy < static_cast<int>(n) &&
+                           position.stone_at_xy(static_cast<std::uint32_t>(cx), static_cast<std::uint32_t>(cy)) == stone) {
+                        ++left;
+                        cx -= dx[d];
+                        cy -= dy[d];
+                    }
+                    std::uint32_t right = 0;
+                    cx = static_cast<int>(x) + dx[d];
+                    cy = static_cast<int>(y) + dy[d];
+                    while (cx >= 0 && cy >= 0 && cx < static_cast<int>(n) && cy < static_cast<int>(n) &&
+                           position.stone_at_xy(static_cast<std::uint32_t>(cx), static_cast<std::uint32_t>(cy)) == stone) {
+                        ++right;
+                        cx += dx[d];
+                        cy += dy[d];
+                    }
+                    const std::uint32_t total = left + 1 + right;
+                    if (overline_win ? (total >= win_length) : (total == win_length)) wins = true;
+                }
+                if (wins) result.emplace_back(geometry_.index(x, y));
+            }
+        }
+        return result;
+    }
+
 private:
     Result<bool, RuleError> check_position(const Position& position) const {
         if (position.geometry() != geometry_) {

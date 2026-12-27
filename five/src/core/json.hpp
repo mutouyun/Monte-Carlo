@@ -6,7 +6,9 @@
 // all P1 golden/record JSON is integer/string/bool only).
 
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <cmath>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -22,7 +24,7 @@ public:
     using Array = std::vector<Json>;
     using Object = std::map<std::string, Json>;
     using Storage = std::variant<std::nullptr_t, bool, std::int64_t, std::uint64_t, std::string,
-                                 Array, Object>;
+                                 double, Array, Object>;
 
     Json() noexcept : value_(nullptr) {}
     Json(std::nullptr_t) noexcept : value_(nullptr) {}
@@ -33,6 +35,7 @@ public:
     Json(unsigned long v) : value_(static_cast<std::uint64_t>(v)) {}
     Json(long long v) : value_(static_cast<std::int64_t>(v)) {}
     Json(unsigned long long v) : value_(static_cast<std::uint64_t>(v)) {}
+    Json(double v) : value_(v) {}
     Json(const char* v) : value_(std::string(v == nullptr ? "" : v)) {}
     Json(std::string v) : value_(std::move(v)) {}
     Json(Array v) : value_(std::move(v)) {}
@@ -47,6 +50,7 @@ public:
     bool is_signed_integer() const noexcept { return std::holds_alternative<std::int64_t>(value_); }
     bool is_unsigned_integer() const noexcept { return std::holds_alternative<std::uint64_t>(value_); }
     bool is_string() const noexcept { return std::holds_alternative<std::string>(value_); }
+    bool is_double() const noexcept { return std::holds_alternative<double>(value_); }
     bool is_array() const noexcept { return std::holds_alternative<Array>(value_); }
     bool is_object() const noexcept { return std::holds_alternative<Object>(value_); }
 
@@ -74,6 +78,16 @@ public:
     const std::string& as_string() const {
         if (!is_string()) throw std::logic_error("json: not a string");
         return std::get<std::string>(value_);
+    }
+    double as_double() const {
+        if (std::holds_alternative<double>(value_)) return std::get<double>(value_);
+        if (std::holds_alternative<std::uint64_t>(value_)) {
+            return static_cast<double>(std::get<std::uint64_t>(value_));
+        }
+        if (std::holds_alternative<std::int64_t>(value_)) {
+            return static_cast<double>(std::get<std::int64_t>(value_));
+        }
+        throw std::logic_error("json: not a number");
     }
     const Array& as_array() const {
         if (!is_array()) throw std::logic_error("json: not an array");
@@ -198,11 +212,35 @@ private:
         } else {
             while (pos_ < text_.size() && text_[pos_] >= '0' && text_[pos_] <= '9') ++pos_;
         }
-        if (pos_ < text_.size() &&
-            (text_[pos_] == '.' || text_[pos_] == 'e' || text_[pos_] == 'E')) {
-            return fail("floating-point numbers are not supported by the v1 core JSON codec");
+        bool is_float = false;
+        if (pos_ < text_.size() && text_[pos_] == '.') {
+            is_float = true;
+            ++pos_;
+            if (pos_ >= text_.size() || text_[pos_] < '0' || text_[pos_] > '9') {
+                return fail("invalid JSON number fraction");
+            }
+            while (pos_ < text_.size() && text_[pos_] >= '0' && text_[pos_] <= '9') ++pos_;
+        }
+        if (pos_ < text_.size() && (text_[pos_] == 'e' || text_[pos_] == 'E')) {
+            is_float = true;
+            ++pos_;
+            if (pos_ < text_.size() && (text_[pos_] == '+' || text_[pos_] == '-')) ++pos_;
+            if (pos_ >= text_.size() || text_[pos_] < '0' || text_[pos_] > '9') {
+                return fail("invalid JSON number exponent");
+            }
+            while (pos_ < text_.size() && text_[pos_] >= '0' && text_[pos_] <= '9') ++pos_;
         }
         const std::string digits(text_.substr(start, pos_ - start));
+        if (is_float) {
+            char* end = nullptr;
+            const double v = std::strtod(digits.c_str(), &end);
+            if (end == nullptr || static_cast<std::size_t>(end - digits.c_str()) != digits.size() ||
+                !std::isfinite(v)) {
+                return fail("invalid JSON floating-point number");
+            }
+            out = Json(v);
+            return true;
+        }
         std::size_t used = 0;
         try {
             if (negative) {
@@ -382,6 +420,16 @@ inline void dump_value(const Json& j, std::string& out) {
         out += std::to_string(j.as_int64());
     } else if (j.is_unsigned_integer()) {
         out += std::to_string(j.as_uint64());
+    } else if (j.is_double()) {
+        const double v = j.as_double();
+        if (!std::isfinite(v)) {
+            out += "0";
+        } else {
+            char buffer[40];
+            std::snprintf(buffer, sizeof(buffer), "%.17g", v);
+            // Keep JSON numbers valid (no leading '+' / no "nan"/"inf").
+            out += buffer;
+        }
     } else if (j.is_string()) {
         dump_string(j.as_string(), out);
     } else if (j.is_array()) {

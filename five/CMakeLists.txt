@@ -15,6 +15,7 @@ endif()
 
 option(FIVE_BUILD_P0_TOOLS "Build P0 headless driver, benchmark and contrast tests" ON)
 option(FIVE_BUILD_P1_CORE "Build five_core/five_search P1 targets and tests" ON)
+option(FIVE_BUILD_P2_SERVICE "Build P2 service/protocol/classic MCTS/legacy adapter and tests" OFF)
 set(FIVE_BUILD_PRESET "custom" CACHE STRING "Preset name recorded in five.bench/1 metadata")
 
 set(FIVE_BIN_DIR "${CMAKE_BINARY_DIR}/bin")
@@ -78,12 +79,42 @@ else()
   set(FIVE_BUILD_FLAGS_STRING "-Wall -Wextra")
 endif()
 
-add_library(five SHARED src/five.cpp)
-target_include_directories(five
-  PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}/include"
-  PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_compile_definitions(five PRIVATE __FIVE_LIBRARY__)
-target_link_libraries(five PRIVATE Threads::Threads)
+if(FIVE_BUILD_P2_SERVICE AND NOT FIVE_BUILD_P1_CORE)
+  message(FATAL_ERROR "FIVE_BUILD_P2_SERVICE=ON requires FIVE_BUILD_P1_CORE=ON")
+endif()
+
+if(FIVE_BUILD_P2_SERVICE)
+  # Old engine kept only as a P0 contrast reference (headless/bench links it so
+  # the archived P0 behavior stays reproducible). The public `five` target is
+  # the P2 legacy adapter over five_core/five_search (no rule duplication).
+  add_library(five_legacy_old STATIC src/five.cpp)
+  target_include_directories(five_legacy_old
+    PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_compile_definitions(five_legacy_old PUBLIC FIVESHARED_EXPORT=)
+  target_link_libraries(five_legacy_old PRIVATE Threads::Threads)
+  if(MSVC)
+    target_compile_options(five_legacy_old PRIVATE /W3 /utf-8)
+  else()
+    target_compile_options(five_legacy_old PRIVATE -Wall -Wextra)
+  endif()
+endif()
+
+if(FIVE_BUILD_P2_SERVICE)
+  add_library(five SHARED src/legacy/five_adapter.cpp)
+  target_include_directories(five
+    PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_compile_definitions(five PRIVATE __FIVE_LIBRARY__)
+  target_link_libraries(five PRIVATE five_core five_search Threads::Threads)
+else()
+  add_library(five SHARED src/five.cpp)
+  target_include_directories(five
+    PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_compile_definitions(five PRIVATE __FIVE_LIBRARY__)
+  target_link_libraries(five PRIVATE Threads::Threads)
+endif()
 if(MSVC)
   target_compile_options(five PRIVATE /W3 /utf-8)
 else()
@@ -91,13 +122,17 @@ else()
 endif()
 
 if(FIVE_BUILD_P0_TOOLS)
+  set(_five_p0_engine five)
+  if(FIVE_BUILD_P2_SERVICE)
+    set(_five_p0_engine five_legacy_old)
+  endif()
   # Headless driver / smoke CLI (public C API only).
   add_executable(five_headless tools/five_headless.cpp)
-  target_link_libraries(five_headless PRIVATE five)
+  target_link_libraries(five_headless PRIVATE ${_five_p0_engine})
 
   # Benchmark harness (public C API + process sampling).
   add_executable(five_bench tools/five_bench.cpp)
-  target_link_libraries(five_bench PRIVATE five)
+  target_link_libraries(five_bench PRIVATE ${_five_p0_engine})
   if(WIN32)
     target_link_libraries(five_bench PRIVATE psapi)
   endif()
@@ -141,7 +176,9 @@ if(FIVE_BUILD_P1_CORE)
 
   add_library(five_search STATIC
     src/search/search_config.cpp
-    src/search/mocks.cpp)
+    src/search/mocks.cpp
+    src/search/classic_mcts.cpp
+    src/search/engine_registry.cpp)
   target_include_directories(five_search
     PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}/include"
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -153,6 +190,9 @@ if(FIVE_BUILD_P1_CORE)
   else()
     target_compile_options(five_core PRIVATE -Wall -Wextra)
     target_compile_options(five_search PRIVATE -Wall -Wextra)
+  endif()
+  if(FIVE_BUILD_P2_SERVICE)
+    set_target_properties(five_core five_search PROPERTIES POSITION_INDEPENDENT_CODE ON)
   endif()
 
   add_executable(five_core_cli tools/five_core_cli.cpp)
@@ -216,13 +256,132 @@ if(FIVE_BUILD_P1_CORE)
   add_test(NAME rules.contract_plugin COMMAND five_core_contract_test)
   add_test(NAME search.contract_mock COMMAND five_search_contract_test)
   add_test(NAME rules.cli_selfplay COMMAND five_core_cli selfplay --games 20 --seed 20261227)
-  if(TARGET five_headless)
+  if(FIVE_BUILD_P2_SERVICE)
+    # legacy.five_api_smoke is bound to the P2 adapter smoke test below.
+  elseif(TARGET five_headless)
     add_test(NAME legacy.five_api_smoke COMMAND five_headless smoke --timeout 0 --moves 1)
   endif()
   set_tests_properties(rules.units rules.config rules.golden_cases rules.golden_encoding
     rules.property_random rules.contract_plugin search.contract_mock rules.cli_selfplay
     PROPERTIES TIMEOUT 180)
-  if(TARGET five_headless)
+  if(NOT FIVE_BUILD_P2_SERVICE AND TARGET five_headless)
     set_tests_properties(legacy.five_api_smoke PROPERTIES TIMEOUT 60)
+  endif()
+endif()
+
+if(FIVE_BUILD_P2_SERVICE)
+  add_library(five_service STATIC
+    src/service/model_registry.cpp
+    src/service/search_resolution.cpp
+    src/service/game_service.cpp
+    src/service/ws_server.cpp)
+  target_include_directories(five_service
+    PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_link_libraries(five_service PUBLIC five_search five_core Threads::Threads)
+  if(WIN32)
+    target_link_libraries(five_service PUBLIC ws2_32)
+  endif()
+  if(MSVC)
+    target_compile_options(five_service PRIVATE /W3 /utf-8)
+  else()
+    target_compile_options(five_service PRIVATE -Wall -Wextra)
+  endif()
+
+  add_executable(five_server tools/five_server.cpp)
+  target_link_libraries(five_server PRIVATE five_service)
+  if(MSVC)
+    target_compile_options(five_server PRIVATE /W3 /utf-8)
+  else()
+    target_compile_options(five_server PRIVATE -Wall -Wextra)
+  endif()
+
+  add_executable(five_p2_bench tools/five_p2_bench.cpp)
+  target_link_libraries(five_p2_bench PRIVATE five_service)
+  target_include_directories(five_p2_bench PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_compile_definitions(five_p2_bench PRIVATE
+    "FIVE_GIT_COMMIT=\"${FIVE_GIT_COMMIT}\""
+    "FIVE_GIT_SHORT=\"${FIVE_GIT_SHORT}\""
+    "FIVE_GIT_BRANCH=\"${FIVE_GIT_BRANCH}\""
+    "FIVE_GIT_DIRTY=${FIVE_GIT_DIRTY}"
+    "FIVE_BUILD_PRESET=\"${FIVE_BUILD_PRESET}\""
+    "FIVE_BUILD_TYPE=\"${CMAKE_BUILD_TYPE}\""
+    "FIVE_COMPILER=\"${FIVE_COMPILER_STRING}\""
+    "FIVE_CMAKE_VERSION=\"${CMAKE_VERSION}\""
+    "FIVE_NINJA_VERSION=\"${FIVE_NINJA_VERSION}\""
+    "FIVE_BUILD_FLAGS=\"${FIVE_BUILD_FLAGS_STRING}\"")
+  if(WIN32)
+    target_link_libraries(five_p2_bench PRIVATE psapi)
+  endif()
+  if(MSVC)
+    target_compile_options(five_p2_bench PRIVATE /W3 /utf-8)
+  else()
+    target_compile_options(five_p2_bench PRIVATE -Wall -Wextra)
+  endif()
+
+  add_executable(five_classic_mcts_test tests/classic_mcts_test.cpp)
+  add_executable(five_service_protocol_test tests/service_protocol_test.cpp)
+  add_executable(five_service_concurrency_test tests/service_concurrency_test.cpp)
+  add_executable(five_legacy_adapter_test tests/legacy_adapter_test.cpp)
+  target_link_libraries(five_classic_mcts_test PRIVATE five_service)
+  target_link_libraries(five_service_protocol_test PRIVATE five_service)
+  target_link_libraries(five_service_concurrency_test PRIVATE five_service)
+  target_link_libraries(five_legacy_adapter_test PRIVATE five)
+  foreach(_five_p2_test_target
+      five_classic_mcts_test five_service_protocol_test five_service_concurrency_test)
+    target_include_directories(${_five_p2_test_target} PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+      "${CMAKE_CURRENT_SOURCE_DIR}/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    if(MSVC)
+      target_compile_options(${_five_p2_test_target} PRIVATE /W3 /utf-8)
+    else()
+      target_compile_options(${_five_p2_test_target} PRIVATE -Wall -Wextra)
+    endif()
+  endforeach()
+  if(MSVC)
+    target_compile_options(five_legacy_adapter_test PRIVATE /W3 /utf-8)
+  else()
+    target_compile_options(five_legacy_adapter_test PRIVATE -Wall -Wextra)
+  endif()
+  add_test(NAME p2.classic_mcts COMMAND five_classic_mcts_test)
+  add_test(NAME p2.service_protocol COMMAND five_service_protocol_test)
+  add_test(NAME p2.service_concurrency COMMAND five_service_concurrency_test)
+  add_test(NAME legacy.five_api_smoke COMMAND five_legacy_adapter_test)
+  set_tests_properties(p2.classic_mcts p2.service_protocol p2.service_concurrency
+    PROPERTIES TIMEOUT 300)
+  set_tests_properties(legacy.five_api_smoke PROPERTIES TIMEOUT 90)
+
+  if(WIN32)
+    add_executable(five_ws_e2e_test tests/ws_e2e_test.cpp)
+    target_link_libraries(five_ws_e2e_test PRIVATE five_service ws2_32)
+    target_include_directories(five_ws_e2e_test PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+      "${CMAKE_CURRENT_SOURCE_DIR}/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    if(MSVC)
+      target_compile_options(five_ws_e2e_test PRIVATE /W3 /utf-8)
+    else()
+      target_compile_options(five_ws_e2e_test PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME p2.ws_e2e COMMAND five_ws_e2e_test)
+    set_tests_properties(p2.ws_e2e PROPERTIES TIMEOUT 90)
+  endif()
+
+  find_program(FIVE_NODE_EXECUTABLE NAMES node node.exe)
+  if(FIVE_NODE_EXECUTABLE)
+    add_test(NAME protocol.canonical_fixtures
+      COMMAND "${FIVE_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/protocol/validate-fixtures.mjs"
+      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/protocol/fixtures/v1/server-session.ndjson")
+      add_test(NAME protocol.server_session_schema
+        COMMAND "${FIVE_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/protocol/validate-ndjson.mjs"
+                "${CMAKE_CURRENT_SOURCE_DIR}/protocol/fixtures/v1/server-session.ndjson" --allow-unknown-events
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    endif()
+    set_tests_properties(protocol.canonical_fixtures PROPERTIES TIMEOUT 60)
+    if(TEST protocol.server_session_schema)
+      set_tests_properties(protocol.server_session_schema PROPERTIES TIMEOUT 60)
+    endif()
   endif()
 endif()

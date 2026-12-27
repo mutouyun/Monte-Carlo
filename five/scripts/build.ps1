@@ -32,6 +32,8 @@ $buildDir = switch ($Preset) {
     'p0-debug'   { 'out/p0-debug' }
     'p1-release' { 'out/p1' }
     'p1-debug'   { 'out/p1-debug' }
+    'p2-release' { 'out/p2' }
+    'p2-debug'   { 'out/p2-debug' }
     default      { 'out/p1' }
 }
 $vsRoot = $null

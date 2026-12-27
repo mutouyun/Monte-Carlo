@@ -63,23 +63,6 @@ bool get_u32(const detail::Json& obj, const char* key, std::uint32_t& out, RuleE
     }
 }
 
-bool get_u64(const detail::Json& obj, const char* key, std::uint64_t& out, RuleError& error) {
-    const detail::Json* value = obj.find(key);
-    if (value == nullptr || !value->is_integer() || (value->is_signed_integer() && value->as_int64() < 0)) {
-        error = make_rule_error(rule_error_code::kInvalidConfigValue,
-                                std::string("missing or non-integer field: ") + key, key);
-        return false;
-    }
-    try {
-        out = value->as_uint64();
-        return true;
-    } catch (...) {
-        error = make_rule_error(rule_error_code::kInvalidConfigValue,
-                                std::string("bad integer field: ") + key, key);
-        return false;
-    }
-}
-
 void get_optional_string(const detail::Json& obj, const char* key, std::string& out) {
     const detail::Json* value = obj.find(key);
     if (value != nullptr && value->is_string()) out = value->as_string();

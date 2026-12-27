@@ -16,6 +16,7 @@
         "CMAKE_BUILD_TYPE": "Release",
         "FIVE_BUILD_P0_TOOLS": "ON",
         "FIVE_BUILD_P1_CORE": "OFF",
+        "FIVE_BUILD_P2_SERVICE": "OFF",
         "FIVE_BUILD_PRESET": "p0-release"
       }
     },
@@ -28,6 +29,7 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "FIVE_BUILD_P0_TOOLS": "ON",
         "FIVE_BUILD_P1_CORE": "OFF",
+        "FIVE_BUILD_P2_SERVICE": "OFF",
         "FIVE_BUILD_PRESET": "p0-debug"
       }
     },
@@ -40,6 +42,7 @@
         "CMAKE_BUILD_TYPE": "Release",
         "FIVE_BUILD_P0_TOOLS": "ON",
         "FIVE_BUILD_P1_CORE": "ON",
+        "FIVE_BUILD_P2_SERVICE": "OFF",
         "FIVE_BUILD_PRESET": "p1-release"
       }
     },
@@ -52,7 +55,35 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "FIVE_BUILD_P0_TOOLS": "ON",
         "FIVE_BUILD_P1_CORE": "ON",
+        "FIVE_BUILD_P2_SERVICE": "OFF",
         "FIVE_BUILD_PRESET": "p1-debug"
+      }
+    },
+    {
+      "name": "p2-release",
+      "displayName": "P2 service/protocol/classic MCTS + legacy adapter (Ninja, Release)",
+      "description": "Adds five_service (GameService/ProtocolConnection/WebSocketServer), ClassicMctsEngine, five_server, and P2 contract/regression tests on top of P1/P0.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/p2",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "FIVE_BUILD_P0_TOOLS": "ON",
+        "FIVE_BUILD_P1_CORE": "ON",
+        "FIVE_BUILD_P2_SERVICE": "ON",
+        "FIVE_BUILD_PRESET": "p2-release"
+      }
+    },
+    {
+      "name": "p2-debug",
+      "displayName": "P2 service/protocol/classic MCTS + legacy adapter (Ninja, Debug)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/p2-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "FIVE_BUILD_P0_TOOLS": "ON",
+        "FIVE_BUILD_P1_CORE": "ON",
+        "FIVE_BUILD_P2_SERVICE": "ON",
+        "FIVE_BUILD_PRESET": "p2-debug"
       }
     }
   ],
@@ -72,6 +103,14 @@
     {
       "name": "p1-debug",
       "configurePreset": "p1-debug"
+    },
+    {
+      "name": "p2-release",
+      "configurePreset": "p2-release"
+    },
+    {
+      "name": "p2-debug",
+      "configurePreset": "p2-debug"
     }
   ],
   "testPresets": [
@@ -85,6 +124,13 @@
     {
       "name": "p1-release",
       "configurePreset": "p1-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "p2-release",
+      "configurePreset": "p2-release",
       "output": {
         "outputOnFailure": true
       }

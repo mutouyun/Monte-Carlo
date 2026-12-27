@@ -87,6 +87,35 @@ public:
     virtual Result<Position, RuleError> apply(const Position& position, Move move) const = 0;
     virtual TerminalState terminal(const Position& position) const = 0;
     virtual std::uint64_t position_hash(const Position& position) const = 0;
+    // Optional reporting helper for protocol/UI: cells of the winning line
+    // (empty unless the position is a Win and the rule can report a line).
+    // Added in P2 as an additive, source-compatible virtual with a default.
+    virtual std::vector<Move> winning_line(const Position&) const { return {}; }
+    // Optional tactical helper (added in P2, additive virtual with a default):
+    // returns empty cells where `player` would immediately win by placing a
+    // stone (a hypothetical next move for `player`; independent of
+    // side_to_move when the rule supports it). All win/overline/forbidden
+    // knowledge stays in the rule layer; the search engine only consumes the
+    // returned moves. The default implementation is conservative: it only
+    // handles player == side_to_move and derives wins through legal_moves/
+    // apply/terminal (slow but rule-agnostic). FreestyleGomokuRuleSet overrides
+    // it with a direct line scan.
+    virtual std::vector<Move> winning_moves(const Position& position, Player player) const {
+        std::vector<Move> result;
+        if (player != position.side_to_move()) return result;
+        auto legal = legal_moves(position);
+        if (legal.is_err()) return result;
+        for (const Move& move : legal.value()) {
+            auto next = apply(position, move);
+            if (next.is_err()) continue;
+            const TerminalState terminal_state = terminal(next.value());
+            if (terminal_state.status == GameStatus::Win && terminal_state.winner.has_value() &&
+                *terminal_state.winner == player) {
+                result.push_back(move);
+            }
+        }
+        return result;
+    }
 };
 
 // Helper used by built-in and plugin RuleSets to build a consistent RuleInfo.

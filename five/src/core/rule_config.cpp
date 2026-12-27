@@ -19,7 +19,7 @@ bool read_uint32(const detail::Json& obj, const char* key, std::uint32_t& out,
                  Result<RuleConfig, RuleError>& error_sink) {
     const detail::Json* value = obj.find(key);
     if (value == nullptr) return true;  // missing -> keep default
-    if (!value->is_integer() || value->is_signed_integer() && value->as_int64() < 0) {
+    if (!value->is_integer() || (value->is_signed_integer() && value->as_int64() < 0)) {
         error_sink = Result<RuleConfig, RuleError>::err(make_rule_error(
             rule_error_code::kInvalidConfigValue, std::string(key) + " must be a non-negative integer", key));
         return false;

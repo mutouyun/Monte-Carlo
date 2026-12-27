@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -78,6 +79,7 @@ public:
 private:
     struct Entry;
     std::vector<std::shared_ptr<RulePlugin>> plugins_;
+    mutable std::mutex mutex_;
 };
 
 // Explicit built-in registration (currently: freestyle-gomoku v1).
