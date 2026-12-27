@@ -1241,6 +1241,7 @@ async function applyHintMove(): Promise<void> {
 
 async function resumeAi(): Promise<void> {
   if (!lastState || lastState.phase !== 'ai_turn' || aiRequestPending) return;
+  if (!noticeCard.hidden && noticeCard.dataset.kind === 'error') clearNotice();
   aiPaused = false;
   aiPausedReason = null;
   aiPauseMessage = '';
