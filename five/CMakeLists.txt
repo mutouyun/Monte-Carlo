@@ -383,5 +383,11 @@ if(FIVE_BUILD_P2_SERVICE)
     if(TEST protocol.server_session_schema)
       set_tests_properties(protocol.server_session_schema PROPERTIES TIMEOUT 60)
     endif()
+    if(TARGET five_server)
+      add_test(NAME p3.stdio_gateway
+        COMMAND "${FIVE_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/protocol/stdio-gateway-smoke.mjs"
+                "$<TARGET_FILE:five_server>")
+      set_tests_properties(p3.stdio_gateway PROPERTIES TIMEOUT 60)
+    endif()
   endif()
 endif()
