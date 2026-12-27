@@ -1,0 +1,83 @@
+{
+  "schema_version": "five.bench/1",
+  "created_at_utc": "2026-12-27T10:00:33Z",
+  "repo": {"url": "https://github.com/mutouyun/Monte-Carlo.git", "commit": "e8e519a833800696ce2ef4c909f1ea85a16adbdc", "commit_short": "e8e519a", "branch": "feat/p1-rule-core", "dirty": false, "describe": "", "project_subdir": "five"},
+  "build": {"preset": "p1-release", "build_type": "Release", "compiler": "MSVC 19.50.35724.0", "cmake": "4.1.2-msvc8", "ninja": "1.12.1", "cxx_standard": "17", "flags": "/W3 /utf-8"},
+  "host": {"name": "DESKTOP-IAQSRK4", "os": "Windows 10.0.26300 x64", "cpu": "Intel(R) N150", "logical_cores": 4, "memory_gb": 11.7507, "power_plan": "unknown", "notes": "single-threaded rule-layer microbench; no NN/GPU; shared dev machine (other bots may run concurrently)"},
+  "cases": [
+    {
+      "case_id": "legal_moves_generation",
+      "tool": "five_core_bench",
+      "command": "D:\\Develop\\github\\Monte-Carlo\\five\\out\\p1\\bin\\five_core_bench.exe --repeats 3 --seed 20261227 --out out\\p1\\results\\rules-bench.json",
+      "engine": "five_core rules (freestyle-gomoku v1, hash_version=1, encoding_version=1)",
+      "budget": {"type": "fixed_iterations", "value": 100000, "seed": null, "threads": 1},
+      "repeats": 3,
+      "runs": [
+        {"elapsed_ms": 716.902, "iterations": 100000, "throughput_per_sec": 139489},
+        {"elapsed_ms": 857.195, "iterations": 100000, "throughput_per_sec": 116660},
+        {"elapsed_ms": 943.173, "iterations": 100000, "throughput_per_sec": 106025}
+      ],
+      "aggregate": {
+        "elapsed_ms": {"median": 857.195, "min": 716.902, "max": 943.173, "relative_dispersion": 0.263968},
+        "throughput_per_sec": {"median": 116660, "min": 106025, "max": 139489, "relative_dispersion": 0.286853}
+      },
+      "notes": "RuleSet::legal_moves() on a fixed 6-stone midgame position; returns a 219-element vector (counted each call)."
+    },
+    {
+      "case_id": "position_hash_recompute",
+      "tool": "five_core_bench",
+      "command": "D:\\Develop\\github\\Monte-Carlo\\five\\out\\p1\\bin\\five_core_bench.exe --repeats 3 --seed 20261227 --out out\\p1\\results\\rules-bench.json",
+      "engine": "five_core rules (freestyle-gomoku v1, hash_version=1, encoding_version=1)",
+      "budget": {"type": "fixed_iterations", "value": 1e+06, "seed": null, "threads": 1},
+      "repeats": 3,
+      "runs": [
+        {"elapsed_ms": 1374, "iterations": 1000000, "throughput_per_sec": 727803},
+        {"elapsed_ms": 1151.78, "iterations": 1000000, "throughput_per_sec": 868223},
+        {"elapsed_ms": 1149.96, "iterations": 1000000, "throughput_per_sec": 869593}
+      ],
+      "aggregate": {
+        "elapsed_ms": {"median": 1151.78, "min": 1149.96, "max": 1374, "relative_dispersion": 0.194513},
+        "throughput_per_sec": {"median": 868223, "min": 727803, "max": 869593, "relative_dispersion": 0.163311}
+      },
+      "notes": "compute_position_hash() full recompute (Zobrist 64-bit, hash_version=1) on the fixed midgame position."
+    },
+    {
+      "case_id": "position_copy",
+      "tool": "five_core_bench",
+      "command": "D:\\Develop\\github\\Monte-Carlo\\five\\out\\p1\\bin\\five_core_bench.exe --repeats 3 --seed 20261227 --out out\\p1\\results\\rules-bench.json",
+      "engine": "five_core rules (freestyle-gomoku v1, hash_version=1, encoding_version=1)",
+      "budget": {"type": "fixed_iterations", "value": 2e+06, "seed": null, "threads": 1},
+      "repeats": 3,
+      "runs": [
+        {"elapsed_ms": 60.7567, "iterations": 2000000, "throughput_per_sec": 3.29182e+07},
+        {"elapsed_ms": 59.2425, "iterations": 2000000, "throughput_per_sec": 3.37595e+07},
+        {"elapsed_ms": 66.5504, "iterations": 2000000, "throughput_per_sec": 3.00524e+07}
+      ],
+      "aggregate": {
+        "elapsed_ms": {"median": 60.7567, "min": 59.2425, "max": 66.5504, "relative_dispersion": 0.120281},
+        "throughput_per_sec": {"median": 3.29182e+07, "min": 3.00524e+07, "max": 3.37595e+07, "relative_dispersion": 0.112617}
+      },
+      "notes": "Position value copy (19x19 max storage + metadata) on the fixed midgame position."
+    },
+    {
+      "case_id": "random_playout",
+      "tool": "five_core_bench",
+      "command": "D:\\Develop\\github\\Monte-Carlo\\five\\out\\p1\\bin\\five_core_bench.exe --repeats 3 --seed 20261227 --out out\\p1\\results\\rules-bench.json",
+      "engine": "five_core rules (freestyle-gomoku v1, hash_version=1, encoding_version=1)",
+      "budget": {"type": "fixed_games", "value": 300, "seed": 20261227, "threads": 1},
+      "repeats": 3,
+      "runs": [
+        {"elapsed_ms": 1632.18, "iterations": 300, "throughput_per_sec": 183.803, "games": 300, "plies": 34902, "plies_per_sec": 21383.6},
+        {"elapsed_ms": 1718.11, "iterations": 300, "throughput_per_sec": 174.61, "games": 300, "plies": 33831, "plies_per_sec": 19690.8},
+        {"elapsed_ms": 1656.29, "iterations": 300, "throughput_per_sec": 181.128, "games": 300, "plies": 33330, "plies_per_sec": 20123.3}
+      ],
+      "aggregate": {
+        "elapsed_ms": {"median": 1656.29, "min": 1632.18, "max": 1718.11, "relative_dispersion": 0.0518798},
+        "games_per_sec": {"median": 181.128, "min": 174.61, "max": 183.803, "relative_dispersion": 0.0507519},
+        "plies_per_sec": {"median": 20123.3, "min": 19690.8, "max": 21383.6, "relative_dispersion": 0.0841226}
+      },
+      "notes": "Random legal-move self-play through Game/RuleSet (uniform RNG); fixed seeds derived from --seed and repeat index."
+    }
+  ],
+  "verdict": {"stage": "P1", "gate": "rule-microbench (QA baseline-archive-format: W/recorded for P1)", "result": "recorded", "compared_to": "P0 legacy five_bench rollout baseline is not semantically comparable; this is the P1 first-version rule-layer baseline", "summary": "Deterministic workloads with fixed seeds; throughput numbers are time-class (W) and noisy on a shared 4-core machine."}
+}

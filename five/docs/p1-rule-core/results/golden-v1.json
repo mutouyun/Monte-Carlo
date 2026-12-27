@@ -1,0 +1,52 @@
+{
+  "schema_note": "P1 frozen vectors for input_encoding_version=1 and RuleConfig config_hash (hash_version=1 for positions; see docs/p1-rule-core/golden.md and tests/golden_vectors.hpp).",
+  "input_encoding_version": 1,
+  "features": {
+    "shape": [4, 15, 15],
+    "dtype": "float32",
+    "layout": "plane-major; offset = plane*225 + idx; idx = y*15 + x",
+    "byte_order": "little-endian",
+    "planes": [
+      "0: side-to-move stones",
+      "1: opponent stones",
+      "2: last move one-hot (all zero if none)",
+      "3: constant 1.0 iff side_to_move is Black"
+    ],
+    "action_space_size": 225
+  },
+  "config_hash": {
+    "algorithm": "sha256-cjson-v1",
+    "default_canonical_json": "{\"board_size\":15,\"draw\":\"full_board\",\"first_player\":\"black\",\"forbidden\":\"none\",\"opening\":\"none\",\"overline_win\":false,\"schema_version\":1,\"win_length\":5}",
+    "default": "sha256-cjson-v1:cea0901168d5b27f10f501bb4391df663dd27224f473978bea52eb4d632d110e",
+    "overline_win_true": "sha256-cjson-v1:a931af14715f39abee631c3775c1f0cc202283401cb00074b8a6ea035a9f8cc6"
+  },
+  "position_hash": {
+    "hash_version": 1,
+    "algorithm": "Zobrist 64-bit, splitmix64-derived fixed tables; includes board, side_to_move, last_move, board_size",
+    "golden": [
+      {"id": "empty", "position_hash": "e27307f5ddaeee8b"},
+      {"id": "center-black", "position_hash": "994e6b3be7e6c70d"},
+      {"id": "midgame-six", "position_hash": "96d77c36137f3b8e"},
+      {"id": "open-four-ongoing", "position_hash": "f4bc40ba9af98f9c"},
+      {"id": "exact-five-black", "position_hash": "7aeaf37fac409c18"},
+      {"id": "overline-six-ongoing", "position_hash": "3c2a1b497cb46e33"},
+      {"id": "overline-six-configured-win", "position_hash": "3c2a1b497cb46e33"},
+      {"id": "exact-five-white", "position_hash": "3d66842f97cfab97"},
+      {"id": "diagonal-five-black", "position_hash": "e4cbb86bde6acae6"},
+      {"id": "full-board-minus-one", "position_hash": "b929965e890dd07e"},
+      {"id": "full-board-draw", "position_hash": "b60aeaf1268b8c76"}
+    ]
+  },
+  "encoding_golden": [
+    {"id": "empty", "moves": [], "features_sha256": "9bb6cd97bb780620b58c54da1a44cd4c97abe14229692de506c5147fe7d4878b"},
+    {"id": "center", "moves": [112], "features_sha256": "32a851588a909eec6fcb3f860104da7f4d839f95c257dbce14eaab750f63b6ce"},
+    {"id": "midgame-six", "moves": [112, 113, 127, 128, 97, 98], "features_sha256": "6a16dabeef2ab72cafb861fc332de3e4bce7cfb9bf9fa85573c7f1e20a4a61e1"},
+    {"id": "open-four", "moves": [106, 210, 107, 211, 108, 212, 109], "features_sha256": "cfddc1b37d3f29999b386a7f5515a4ed8da0cffa06ac6ec383248e3b31121848"},
+    {"id": "exact-five-black", "moves": [106, 210, 107, 211, 108, 212, 109, 213, 110], "features_sha256": "f97d87d1fa4ad1b8d71a7362c3266ff366344c932b29ee80076069eeae723f1a"},
+    {"id": "overline-six", "moves": [109, 210, 110, 214, 111, 218, 113, 222, 114, 212, 112], "features_sha256": "2d6fc92f51a56649653295f94dd4e4065f93499eef6bf055aaf2bd4327ca3549"},
+    {"id": "exact-five-white", "moves": [0, 106, 4, 107, 8, 108, 12, 109, 2, 110], "features_sha256": "04da53d7e83f1766e1cb7ad29087152ebb8905fc401546026303b206a6a287a6"},
+    {"id": "diagonal-five-black", "moves": [0, 210, 16, 211, 32, 212, 48, 213, 64], "features_sha256": "ff5d78d1f4445246346c5e2429ae080088a0f439eff5d555847d6e973217f242"},
+    {"id": "full-board-minus-one", "moves": "full_board_draw_moves()[:-1]; see tests/golden_vectors.hpp", "features_sha256": "41fb6be7121757b5da5943d5a8e62b828b064165544c27d039683096764eadc0"},
+    {"id": "full-board-draw", "moves": "full_board_draw_moves(); see tests/golden_vectors.hpp", "features_sha256": "24fc3c55cec333b00bca393bf4437a41c678eada633630c6d2742f9d2873cd5b"}
+  ]
+}
