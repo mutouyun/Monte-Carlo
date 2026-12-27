@@ -54,6 +54,7 @@ import {
   resultSummary,
   resultTitle,
   searchStatItems,
+  stopReasonLabel,
   type StatItem,
   type UiError,
 } from './ui/text.ts';
@@ -117,6 +118,15 @@ const searchStats = getEl<HTMLElement>('search-stats');
 const candidateList = getEl<HTMLOListElement>('candidate-list');
 const cancelButton = getEl<HTMLButtonElement>('cancel-button');
 const resumeAiButton = getEl<HTMLButtonElement>('resume-ai-button');
+const hintCard = getEl<HTMLElement>('hint-card');
+const hintTitle = getEl<HTMLElement>('hint-title');
+const hintMeta = getEl<HTMLElement>('hint-meta');
+const hintSub = getEl<HTMLElement>('hint-sub');
+const hintStats = getEl<HTMLElement>('hint-stats');
+const hintCandidates = getEl<HTMLOListElement>('hint-candidates');
+const hintApplyButton = getEl<HTMLButtonElement>('hint-apply-button');
+const hintIgnoreButton = getEl<HTMLButtonElement>('hint-ignore-button');
+const hintCancelButton = getEl<HTMLButtonElement>('hint-cancel-button');
 const liveRegion = getEl<HTMLElement>('live-region');
 const alertRegion = getEl<HTMLElement>('alert-region');
 const currentThemeLabel = getEl<HTMLElement>('current-theme');
@@ -231,6 +241,12 @@ let settingsDraft: GameSettings | null = null;
 let ruleFieldElements = new Map<string, HTMLInputElement | HTMLSelectElement>();
 let confirmResolve: ((ok: boolean) => void) | null = null;
 let noticeTimer: number | null = null;
+let hintRequestPending = false;
+let hintRequestId: number | null = null;
+let hintThinking: ThinkingPayload | null = null;
+let hintResult: SearchFinishedPayload | null = null;
+let hintError: string | null = null;
+let hintCancelPending = false;
 
 const mirror = new BoardMirror(boardPoints, {
   onActivate: (x, y) => {
@@ -437,6 +453,9 @@ function liveBoardView(state: StateSnapshot): BoardView {
   if (state.phase === 'ai_thinking' && aiThinking && client.supports('thinking_candidates')) {
     view.candidates = (aiThinking.candidates ?? []).slice(0, 3);
   }
+  if (state.phase === 'human_turn' && hintResult?.best) {
+    view.hint = hintResult.best;
+  }
   return view;
 }
 
@@ -473,12 +492,23 @@ function applyControls(): void {
   else if (lastState.phase === 'game_over') undoButton.title = '悔棋并继续对局';
   else if (lastState.phase === 'ai_turn' && aiPaused) undoButton.title = '悔棋（撤回你最近的一手）';
   else undoButton.title = '悔棋（撤回你最近的一手及之后着法）';
-  hintButton.hidden = true;
+  const hintCapable = !!hello && supports('hint');
+  hintButton.hidden = !hintCapable;
+  hintUnavailable.hidden = !hello || hintCapable;
+  const hintActive = hintRequestPending || hintRequestId !== null || hintThinking !== null || hintCancelPending;
+  const hintBlocked = !ready || !lastState || lastState.phase !== 'human_turn' || hintActive || undoInFlight || busyMove !== null;
+  hintButton.disabled = hintBlocked;
+  hintButton.title = !hintCapable ? ''
+    : !lastState ? '请等待对局开始'
+      : hintActive ? '正在计算提示…'
+        : lastState.phase !== 'human_turn' ? '轮到你落子时才能请求提示'
+          : hintResult ? '重新请求提示' : '请求提示（不会落子）';
+  hintButton.textContent = hintResult ? '重新提示' : '提示';
   newGameButton.disabled = !ready || !lastState;
   newGameButton.textContent = lastState?.phase === 'game_over' ? '再来一局' : '新对局';
   newGameButton.title = !ready ? '请等待当前操作完成' : '';
-  hintUnavailable.hidden = true;
   if (noticeCard.hidden) noticeDetail.hidden = true;
+  renderHintCard();
   updateBoardMirror();
 }
 
@@ -653,6 +683,7 @@ function clearAiForNewTurn(): void {
 }
 
 function onStateEvent(state: StateSnapshot): void {
+  resetHint();
   const previousSession = previousState?.session;
   previousState = lastState;
   lastState = state;
@@ -792,6 +823,66 @@ function renderSearchCard(): void {
   resumeAiButton.textContent = aiPausedReason === 'error' ? '重试思考' : '让 AI 继续走';
 }
 
+function resetHint(): void {
+  hintRequestPending = false;
+  hintRequestId = null;
+  hintThinking = null;
+  hintResult = null;
+  hintError = null;
+  hintCancelPending = false;
+}
+
+function renderHintCard(): void {
+  const active = hintRequestPending || hintRequestId !== null || hintThinking !== null
+    || hintResult !== null || hintError !== null || hintCancelPending;
+  const visible = active && appPhase === 'ready' && !!lastState;
+  hintCard.hidden = !visible;
+  if (!visible) return;
+  const state = lastState;
+  const thinking = hintThinking;
+  const result = hintResult;
+  if (result) {
+    const best = result.best;
+    hintTitle.textContent = best ? `建议 ${coordLabel(best)}` : '提示';
+    hintMeta.textContent = result.stop_reason ? stopReasonLabel(result.stop_reason) : '';
+    hintSub.textContent = best
+      ? `引擎建议落在 ${coordLabel(best)}。提示不会自动落子，也不会改变对局版本。`
+      : '引擎已完成搜索，但没有给出有效落点。';
+    fillStats(hintStats, searchStatItems(result.stats, { depthSemantics: depthSemanticsFor(result.stats) }));
+    const candidates = Array.isArray(result.candidates) ? result.candidates.slice(0, 5) : [];
+    fillCandidates(hintCandidates, candidates.map(candidateText));
+    hintApplyButton.hidden = false;
+    hintApplyButton.disabled = !best || !state || state.phase !== 'human_turn' || busyMove !== null || undoInFlight;
+    hintIgnoreButton.hidden = false;
+    hintIgnoreButton.textContent = '忽略';
+    hintCancelButton.hidden = true;
+    return;
+  }
+  if (hintError) {
+    hintTitle.textContent = '提示暂时不可用';
+    hintMeta.textContent = '';
+    hintSub.textContent = hintError;
+    fillStats(hintStats, []);
+    fillCandidates(hintCandidates, []);
+    hintApplyButton.hidden = true;
+    hintIgnoreButton.hidden = false;
+    hintIgnoreButton.textContent = '关闭';
+    hintCancelButton.hidden = true;
+    return;
+  }
+  hintTitle.textContent = hintCancelPending ? '正在取消提示…' : '正在计算提示…';
+  hintMeta.textContent = thinking ? formatMs(thinking.elapsed_ms ?? thinking.stats?.elapsed_ms) : '';
+  hintSub.textContent = '提示只给出建议，不会自动落子，也不会改变对局版本。';
+  fillStats(hintStats, thinking && supports('search_stats') ? searchStatItems(thinking.stats, { depthSemantics: depthSemanticsFor(thinking.stats) }) : []);
+  const candidates = thinking && supports('thinking_candidates') && Array.isArray(thinking.candidates) ? thinking.candidates.slice(0, 5) : [];
+  fillCandidates(hintCandidates, candidates.map(candidateText));
+  hintApplyButton.hidden = true;
+  hintIgnoreButton.hidden = true;
+  hintCancelButton.hidden = false;
+  hintCancelButton.disabled = hintCancelPending || !hintRequestId;
+  hintCancelButton.textContent = hintCancelPending ? '正在取消…' : '取消提示';
+}
+
 async function submitMove(x: number, y: number): Promise<void> {
   if (!lastState || !interactiveBoard()) return;
   const state = lastState;
@@ -855,6 +946,130 @@ async function cancelAi(): Promise<void> {
     refreshReadyStatus();
     renderSearchCard();
   }
+}
+
+async function requestHintNow(): Promise<void> {
+  if (!hello || !lastState || appPhase !== 'ready' || !supports('hint')) return;
+  if (lastState.phase !== 'human_turn' || hintRequestPending || hintRequestId !== null || hintThinking || hintCancelPending) return;
+  hintResult = null;
+  hintError = null;
+  hintThinking = null;
+  hintCancelPending = false;
+  hintRequestPending = true;
+  hintRequestId = null;
+  applyControls();
+  renderHintCard();
+  renderBoardView(false);
+  try {
+    const rid = await client.requestHint();
+    if (hintRequestPending && hintRequestId === null) hintRequestId = rid;
+  } catch (err) {
+    const info = describeError(err);
+    hintRequestPending = false;
+    hintRequestId = null;
+    hintError = info.message;
+    showUiError(info);
+    announce(info.message, true);
+  } finally {
+    hintRequestPending = false;
+    applyControls();
+    renderHintCard();
+    if (lastState && appPhase === 'ready') renderBoardView(false);
+  }
+}
+
+function handleHintThinking(payload: ThinkingPayload): void {
+  if (!hintRequestPending && hintRequestId === null) return;
+  if (hintRequestId !== null && payload.request_id !== hintRequestId) return;
+  if (lastState && lastState.phase !== 'human_turn') return;
+  hintRequestId = payload.request_id;
+  hintThinking = payload;
+  renderHintCard();
+}
+
+function handleHintFinished(payload: SearchFinishedPayload): void {
+  if (!hintRequestPending && hintRequestId === null && !hintCancelPending) return;
+  if (hintRequestId !== null && payload.request_id !== hintRequestId) return;
+  hintRequestPending = false;
+  hintRequestId = null;
+  hintThinking = null;
+  hintCancelPending = false;
+  if (payload.outcome === 'completed') {
+    if (payload.best) {
+      hintResult = payload;
+      hintError = null;
+      announce(`提示建议 ${coordLabel(payload.best)}。`);
+    } else {
+      hintResult = null;
+      hintError = '引擎已完成搜索，但没有给出有效落点。';
+    }
+  } else if (payload.outcome === 'cancelled') {
+    hintResult = null;
+    hintError = null;
+    if (payload.cancel_cause === 'user') announce('已取消提示。');
+  } else {
+    hintResult = null;
+    const info = describeError(payload.error ?? { code: 'engine_failed', message: 'hint search failed', retryable: false });
+    hintError = info.message;
+    showUiError(info);
+    announce(info.message, true);
+  }
+  applyControls();
+  renderHintCard();
+  if (lastState && appPhase === 'ready') renderBoardView(false);
+}
+
+async function cancelHint(): Promise<void> {
+  if (hintRequestId === null || hintCancelPending) return;
+  const rid = hintRequestId;
+  hintCancelPending = true;
+  applyControls();
+  renderHintCard();
+  try {
+    const res = await client.cancel(rid);
+    if (!res || res.cancelled !== true) {
+      hintCancelPending = false;
+      applyControls();
+      renderHintCard();
+    }
+  } catch (err) {
+    hintCancelPending = false;
+    showUiError(describeError(err));
+    applyControls();
+    renderHintCard();
+  }
+}
+
+function ignoreHint(): void {
+  if (!hintResult && !hintError) return;
+  resetHint();
+  applyControls();
+  renderHintCard();
+  if (lastState && appPhase === 'ready') renderBoardView(false);
+  announce('已关闭提示。');
+}
+
+async function applyHintMove(): Promise<void> {
+  const point = hintResult?.best;
+  if (!point || !lastState || !interactiveBoard() || lastState.phase !== 'human_turn') return;
+  const state = lastState;
+  const key = `${point.x},${point.y}`;
+  const index = point.y * state.geometry.size + point.x;
+  const legal = point.x >= 0 && point.y >= 0 && point.x < state.geometry.size && point.y < state.geometry.size
+    && state.cells[index] === null && legalSetOf(state).has(key) && !forbiddenMapOf(state).has(key);
+  if (!legal) {
+    announce('提示落点已不可用。', true);
+    resetHint();
+    applyControls();
+    renderHintCard();
+    renderBoardView(false);
+    return;
+  }
+  resetHint();
+  applyControls();
+  renderHintCard();
+  renderBoardView(false);
+  await submitMove(point.x, point.y);
 }
 
 async function resumeAi(): Promise<void> {
@@ -1213,6 +1428,7 @@ async function startNewGame(settings: GameSettings, fromSettings: boolean): Prom
     aiLastFinished = null;
     aiRequestId = null;
     cancelPending = false;
+    resetHint();
     busyMove = null;
     undoInFlight = false;
     lastAiNote.hidden = true;
@@ -1304,6 +1520,10 @@ client.onEvent('state', (payload) => {
 });
 client.onEvent('thinking', (payload) => {
   const p = payload as ThinkingPayload;
+  if (p.purpose === 'hint') {
+    handleHintThinking(p);
+    return;
+  }
   if (p.purpose !== 'ai_move') return;
   const state = lastState;
   if (!state || state.phase !== 'ai_thinking') return;
@@ -1316,6 +1536,10 @@ client.onEvent('thinking', (payload) => {
 });
 client.onEvent('search_finished', (payload) => {
   const p = payload as SearchFinishedPayload;
+  if (p.purpose === 'hint') {
+    handleHintFinished(p);
+    return;
+  }
   if (p.purpose !== 'ai_move') return;
   aiRequestPending = false;
   cancelPending = false;
@@ -1380,6 +1604,10 @@ openSettingsButton.addEventListener('click', openSettings);
 newGameButton.addEventListener('click', () => { void newGameFromButton(); });
 cancelButton.addEventListener('click', () => { void cancelAi(); });
 resumeAiButton.addEventListener('click', () => { void resumeAi(); });
+hintButton.addEventListener('click', () => { void requestHintNow(); });
+hintApplyButton.addEventListener('click', () => { void applyHintMove(); });
+hintIgnoreButton.addEventListener('click', ignoreHint);
+hintCancelButton.addEventListener('click', () => { void cancelHint(); });
 settingsClose.addEventListener('click', closeSettings);
 settingsCancel.addEventListener('click', closeSettings);
 settingsApply.addEventListener('click', () => { void applySettings(); });
@@ -1447,6 +1675,9 @@ document.addEventListener('keydown', (event) => {
     if (lastState?.phase === 'ai_thinking') {
       event.preventDefault();
       void cancelAi();
+    } else if (hintRequestId !== null && !hintCancelPending) {
+      event.preventDefault();
+      void cancelHint();
     }
     return;
   }
@@ -1456,7 +1687,10 @@ document.addEventListener('keydown', (event) => {
       void undoMove();
     }
   } else if (key === 'h') {
-    /* hint shortcut wired with hint milestone */
+    if (!hintButton.disabled) {
+      event.preventDefault();
+      void requestHintNow();
+    }
   }
 });
 
