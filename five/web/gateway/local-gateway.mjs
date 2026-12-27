@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// five P3a local gateway (M0-M2).
+// five P3a local gateway.
 // One localhost process provides:
 //   - static files from five/web/dist (GET/HEAD only, strict path confinement)
 //   - same-origin WebSocket /ws with exact Origin + Host validation
@@ -186,7 +186,7 @@ function parseCli(argv) {
 }
 
 function printHelp() {
-  console.log(`five local gateway (P3a M0-M2)
+  console.log(`five local gateway (P3a)
 
 Usage: npm run local [-- options]
   --port <n>       Listen port on 127.0.0.1 (default 0 = ephemeral)

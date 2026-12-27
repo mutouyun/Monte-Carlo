@@ -244,6 +244,7 @@ const SNAPSHOT_EXPR = `(() => {
     localStorageTheme,
     storageDump,
     themeOptions: qa('[data-testid="theme-switcher"] [role="radio"]').length,
+    themeOptionTexts: qa('[data-testid="theme-switcher"] [role="radio"]').map((b) => (b.innerText || '').trim()),
     checkedTheme: q('[data-testid="theme-switcher"] [aria-checked="true"]')?.dataset.themeId ?? null,
     boardHidden: hidden('board-frame'),
     placeholderHidden: hidden('board-placeholder'),
@@ -622,6 +623,7 @@ async function main() {
     assert(initial.accent === '#B23A2C', `A accent (${initial.accent})`);
     assert(initial.titleDoc === 'five · 五子棋', `fixed document title (${initial.titleDoc})`);
     assert(initial.brandMark === '五', `brand glyph A (${initial.brandMark})`);
+    assert(initial.serverInfo === '已连接' && !initial.bodyText.includes('five 0.2.0'), `topbar shows connection state, not the server version (${initial.serverInfo})`);
     assert(initial.title === '轮到你落子', `ready title (${initial.title})`);
     assert(initial.phase === 'human_turn' && initial.moves === '0', 'initial new_game state: human turn, 0 moves');
     assert(initial.rule.includes('Freestyle Gomoku'), `rule info (${initial.rule})`);
@@ -649,6 +651,7 @@ async function main() {
     assert(openSettingsSnap.ruleSummary.includes('15 × 15') && openSettingsSnap.ruleSummary.includes('连 5'), `rule summary (${openSettingsSnap.ruleSummary})`);
     assert(openSettingsSnap.hintTime.includes('60,000') && openSettingsSnap.hintThreads.includes('4'), `limits shown from hello (${openSettingsSnap.hintTime}; ${openSettingsSnap.hintThreads})`);
     assert(openSettingsSnap.hintCandidatesLimit.includes('225'), `candidate limit hint shown from hello (${openSettingsSnap.hintCandidatesLimit})`);
+    assert(openSettingsSnap.currentTheme === '墨韵 Kaya' && !openSettingsSnap.themeOptionTexts.join(' ').match(/a-ink|b-studio|c-instrument|v1\.1\.0/), 'settings hide theme ids and versions');
     const shotSettingsA = await writeShot(cdp, args.outDir, 'p3a-settings-a-ink.png');
     const wsBeforeTheme = { ...ws };
     await pickThemeInOpenSettings(cdp, 'b-studio');
@@ -712,7 +715,7 @@ async function main() {
     await clickTestId(cdp, 'cancel-button');
     s = await waitFor(cdp, 'AI cancelled and paused', (x) => x.phase === 'ai_turn' && x.resumeHidden === false && x.title.includes('已取消') && x.moves === '1', 8000);
     assert(s.occupied.black === 1 && s.occupied.white === 0, 'cancel places no AI stone');
-    assert(s.serverInfo.includes('five'), 'server info retained');
+    assert(s.serverInfo === '已连接', 'connected topbar status retained');
     await clickTestId(cdp, 'resume-ai-button');
     s = await waitFor(cdp, 'AI moved after resume', (x) => x.phase === 'human_turn' && x.moves === '2' && x.lastAiHidden === false, 15000);
     assert(s.occupied.black === 1 && s.occupied.white === 1, 'AI response places one white stone');

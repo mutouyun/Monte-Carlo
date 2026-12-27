@@ -162,7 +162,7 @@ export class ProtocolClient {
   constructor(options: ProtocolClientOptions) {
     if (!options.transport) throw new Error('transport required');
     this.transport = options.transport;
-    this.clientInfo = options.clientInfo ?? { name: 'five-web', version: '0.3.0-m0m2' };
+    this.clientInfo = options.clientInfo ?? { name: 'five-web', version: '0.4.0' };
     this.capabilities = [...(options.capabilities ?? DEFAULT_CAPABILITIES)];
     this.protocolVersion = options.protocolVersion ?? '1.0';
     this.schema = options.schema ?? null;

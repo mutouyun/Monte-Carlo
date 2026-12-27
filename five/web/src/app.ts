@@ -64,7 +64,7 @@ import {
   type UiError,
 } from './ui/text.ts';
 
-const CLIENT_INFO = { name: 'five-web', version: '0.4.0-p3a' };
+const CLIENT_INFO = { name: 'five-web', version: '0.4.0' };
 const STORAGE_HINT = '本机连接 · 127.0.0.1';
 
 function getEl<T extends HTMLElement>(testId: string, root: ParentNode = document): T {
@@ -222,7 +222,7 @@ for (const summary of themeRegistry.list()) {
   name.textContent = summary.name;
   const meta = document.createElement('span');
   meta.className = 'skin-option-meta';
-  meta.textContent = `${summary.themeId} · ${summary.scheme}${summary.isDefault ? ' · 默认' : ''}`;
+  meta.textContent = `${summary.scheme === 'dark' ? '深色' : '浅色'}${summary.isDefault ? ' · 默认' : ''}`;
   text.append(name, meta);
   button.append(check, text);
   button.addEventListener('click', () => {
@@ -233,7 +233,7 @@ for (const summary of themeRegistry.list()) {
 }
 
 function syncThemeUi(theme: ThemeV1): void {
-  currentThemeLabel.textContent = `${theme.name} · v${theme.version}`;
+  currentThemeLabel.textContent = theme.name;
   brandMark.textContent = resolveBrandGlyph(theme);
   brandMark.style.fontFamily = resolveComponentFontFamily(theme, 'brandMark');
   brandWord.style.fontFamily = resolveComponentFontFamily(theme, 'brandWord');
@@ -724,8 +724,8 @@ function failureView(err: unknown): StatusView {
 }
 
 // ---------------- protocol state rendering ----------------
-function renderHello(data: HelloResponseData): void {
-  serverInfo.textContent = `${data.server.name} ${data.server.version}`;
+function renderHello(): void {
+  serverInfo.textContent = '已连接';
   openSettingsButton.disabled = false;
 }
 
@@ -2140,7 +2140,7 @@ export async function start(): Promise<void> {
   try {
     const data = await client.connect();
     hello = data;
-    renderHello(data);
+  renderHello();
     populateHelloOptions(data);
     openSettingsButton.disabled = false;
     applyStatus({

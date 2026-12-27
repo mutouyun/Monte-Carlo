@@ -1,9 +1,9 @@
 {
   "name": "five-web",
-  "version": "0.3.0-m0m2",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
-  "description": "five P3a web client (M0-M2 foundation): local gateway, protocol v1 client, theme loader, Canvas 2D board shell",
+  "description": "five P3a web client: local gateway, protocol v1 game UI, three skins, settings, undo, hint and record review",
   "engines": {
     "node": ">=24.0.0"
   },
