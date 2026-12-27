@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="a-ink" data-scheme="light">
+<html lang="zh-CN" data-theme="a-ink" data-scheme="light" data-pattern="paper-grain">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,7 +11,7 @@
     <script src="/theme-boot.js"></script>
   </head>
   <body>
-    <div id="app" class="app" data-testid="app" data-app-state="connecting">
+    <div id="app" class="app" data-testid="app" data-app-state="connecting" data-mode="live">
       <header class="topbar">
         <div class="brand">
           <span class="brand-mark" data-testid="brand-mark" aria-hidden="true">五</span>
@@ -22,7 +22,8 @@
         </div>
         <div class="topbar-meta">
           <span class="engine-pill" data-testid="server-info">正在连接…</span>
-          <span class="version-pill">M0–M2</span>
+          <button class="btn btn-quiet" type="button" data-testid="open-review" hidden>复盘</button>
+          <button class="btn btn-quiet" type="button" data-testid="open-settings" disabled>设置</button>
         </div>
       </header>
 
@@ -32,35 +33,85 @@
             <div class="board-placeholder" data-testid="board-placeholder">
               <div class="placeholder-spinner" aria-hidden="true"></div>
               <p class="placeholder-text" data-testid="placeholder-text">正在连接本机引擎…</p>
-              <button class="btn btn-secondary" type="button" data-testid="reload-button" hidden>重新加载</button>
+              <p class="placeholder-sub" data-testid="placeholder-sub"></p>
+              <button class="btn btn-secondary" type="button" data-testid="reload-button" hidden>重新连接</button>
             </div>
             <div class="board-frame" data-testid="board-frame" hidden>
-              <div class="board-canvas-wrap">
+              <div class="board-canvas-wrap" data-testid="board-wrap">
                 <canvas id="board-canvas" data-testid="board" role="img" aria-label="五子棋棋盘，等待对局状态"></canvas>
+                <div class="board-points" data-testid="board-points" role="group" aria-label="棋盘落点"></div>
+                <div class="board-lock" data-testid="board-lock" hidden>
+                  <div class="board-lock-card" role="alert">
+                    <p class="board-lock-title" data-testid="board-lock-title">连接已断开</p>
+                    <p class="board-lock-sub" data-testid="board-lock-sub">当前对局无法继续。</p>
+                    <button class="btn btn-secondary" type="button" data-testid="reconnect-button">重新连接</button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <aside class="sidebar" aria-label="对局信息与外观">
+        <aside class="sidebar" aria-label="对局信息与操作">
           <section class="card status-card" data-testid="status" data-state="connecting" aria-live="polite">
             <div class="eyebrow">对局状态</div>
             <h1 class="status-title" data-testid="status-title">正在连接本机引擎…</h1>
-            <p class="status-sub" data-testid="status-sub">请从本地启动器打开界面。</p>
+            <p class="status-sub" data-testid="status-sub">请通过本地启动器打开界面。</p>
             <div class="status-meta">
               <span class="badge" data-testid="status-badge">连接中</span>
               <span class="status-hint" data-testid="status-hint"></span>
             </div>
           </section>
 
-          <section class="card" data-testid="appearance-card">
-            <div class="eyebrow">外观</div>
-            <div class="card-heading-row">
-              <h2 class="card-title">皮肤</h2>
-              <span class="current-theme" data-testid="current-theme"></span>
+          <section class="card actions-card" data-testid="actions-card">
+            <div class="eyebrow">对局操作</div>
+            <div class="action-buttons">
+              <button class="btn btn-primary" type="button" data-testid="undo-button" hidden disabled>悔棋</button>
+              <button class="btn" type="button" data-testid="hint-button" hidden disabled>提示</button>
+              <button class="btn" type="button" data-testid="new-game-button" disabled>新对局</button>
             </div>
-            <div class="skin-options" role="radiogroup" aria-label="皮肤" data-testid="theme-switcher"></div>
-            <p class="card-note">换肤只改视觉，不改对局、交互或协议。</p>
+            <p class="card-note last-ai" data-testid="last-ai" hidden></p>
+            <p class="card-note" data-testid="hint-unavailable" hidden>当前引擎未提供提示能力。</p>
+          </section>
+
+          <section class="card search-card" data-testid="search-card" hidden>
+            <div class="eyebrow" data-testid="search-eyebrow">AI 思考</div>
+            <div class="card-heading-row">
+              <h2 class="card-title" data-testid="search-title">AI 正在思考</h2>
+              <span class="current-theme" data-testid="search-timer"></span>
+            </div>
+            <p class="card-note" data-testid="search-sub"></p>
+            <div class="stats-grid" data-testid="search-stats"></div>
+            <ol class="candidate-list" data-testid="candidate-list" hidden></ol>
+            <div class="action-row">
+              <button class="btn" type="button" data-testid="cancel-button" hidden>取消思考</button>
+              <button class="btn btn-primary" type="button" data-testid="resume-ai-button" hidden>让 AI 继续走</button>
+            </div>
+          </section>
+
+          <section class="card hint-card" data-testid="hint-card" hidden>
+            <div class="eyebrow">提示</div>
+            <div class="card-heading-row">
+              <h2 class="card-title" data-testid="hint-title">提示</h2>
+              <span class="current-theme" data-testid="hint-meta"></span>
+            </div>
+            <p class="card-note" data-testid="hint-sub"></p>
+            <div class="stats-grid" data-testid="hint-stats"></div>
+            <ol class="candidate-list" data-testid="hint-candidates" hidden></ol>
+            <div class="action-row">
+              <button class="btn btn-primary" type="button" data-testid="hint-apply-button" hidden>按此落子</button>
+              <button class="btn" type="button" data-testid="hint-ignore-button" hidden>忽略</button>
+              <button class="btn" type="button" data-testid="hint-cancel-button" hidden>取消提示</button>
+            </div>
+          </section>
+
+          <section class="card notice-card" data-testid="notice" data-kind="error" hidden role="alert">
+            <div class="notice-head">
+              <span class="eyebrow">提示</span>
+              <button class="notice-close" type="button" data-testid="notice-close" aria-label="关闭提示">×</button>
+            </div>
+            <p class="notice-text" data-testid="notice-text"></p>
+            <p class="notice-detail" data-testid="notice-detail" hidden></p>
           </section>
 
           <section class="card details-card" data-testid="details-card">
@@ -73,10 +124,143 @@
               <div class="detail-row"><dt>引擎</dt><dd data-testid="engine-info">—</dd></div>
               <div class="detail-row"><dt>会话</dt><dd data-testid="session-info">—</dd></div>
             </dl>
-            <p class="card-note">所有信息来自协议 hello / state；当前为 M0–M2 棋盘壳预览。</p>
           </section>
         </aside>
       </main>
+
+      <dialog class="modal" data-testid="settings-dialog" aria-labelledby="settings-title">
+        <div class="modal-head">
+          <div>
+            <div class="eyebrow">five</div>
+            <h2 class="modal-title" id="settings-title">设置</h2>
+          </div>
+          <button class="modal-close" type="button" data-testid="settings-close" aria-label="关闭设置">×</button>
+        </div>
+        <div class="modal-scroll">
+          <section class="settings-section" aria-labelledby="settings-appearance-title">
+            <h3 class="section-title" id="settings-appearance-title">通用与外观</h3>
+            <div class="field-group">
+              <div class="card-heading-row">
+                <span class="field-label">皮肤</span>
+                <span class="current-theme" data-testid="current-theme"></span>
+              </div>
+              <div class="skin-options" role="radiogroup" aria-label="皮肤" data-testid="theme-switcher"></div>
+              <p class="field-hint">换肤即时生效，只改视觉，不改对局、交互或协议。</p>
+            </div>
+          </section>
+
+          <section class="settings-section" aria-labelledby="settings-game-title">
+            <h3 class="section-title" id="settings-game-title">对局设置</h3>
+            <p class="field-hint">以下设置在下一次新对局生效；对局中的落子不会被改动。</p>
+            <div class="field-grid">
+              <label class="field">
+                <span class="field-label">规则</span>
+                <select class="input" data-testid="setting-rule"></select>
+              </label>
+              <label class="field">
+                <span class="field-label">我执</span>
+                <select class="input" data-testid="setting-side">
+                  <option value="black">执黑（先手）</option>
+                  <option value="white">执白（后手）</option>
+                  <option value="local">双人对弈</option>
+                </select>
+              </label>
+              <label class="field" data-testid="difficulty-field">
+                <span class="field-label">AI 难度</span>
+                <select class="input" data-testid="setting-difficulty"></select>
+              </label>
+            </div>
+            <p class="field-hint" data-testid="rule-summary"></p>
+            <div class="rule-fields" data-testid="rule-fields"></div>
+            <details class="advanced" data-testid="advanced-settings">
+              <summary>高级搜索参数</summary>
+              <p class="field-hint">留空使用难度默认值；范围来自引擎上报的 limits，超出会被服务端拒绝。</p>
+              <div class="field-grid field-grid-3">
+                <label class="field">
+                  <span class="field-label">思考时间上限（ms）</span>
+                  <input class="input" type="number" inputmode="numeric" data-testid="setting-time" />
+                  <span class="field-hint" data-testid="hint-time"></span>
+                </label>
+                <label class="field">
+                  <span class="field-label">最大模拟数</span>
+                  <input class="input" type="number" inputmode="numeric" data-testid="setting-simulations" />
+                  <span class="field-hint" data-testid="hint-simulations"></span>
+                </label>
+                <label class="field">
+                  <span class="field-label">最大深度</span>
+                  <input class="input" type="number" inputmode="numeric" data-testid="setting-depth" />
+                  <span class="field-hint" data-testid="hint-depth"></span>
+                </label>
+                <label class="field">
+                  <span class="field-label">线程数</span>
+                  <input class="input" type="number" inputmode="numeric" data-testid="setting-threads" />
+                  <span class="field-hint" data-testid="hint-threads"></span>
+                </label>
+                <label class="field">
+                  <span class="field-label">候选数上限</span>
+                  <input class="input" type="number" inputmode="numeric" data-testid="setting-candidates" />
+                  <span class="field-hint" data-testid="hint-candidates"></span>
+                </label>
+              </div>
+            </details>
+            <p class="form-message" data-testid="settings-message" role="alert" hidden></p>
+            <div class="modal-actions">
+              <button class="btn" type="button" data-testid="settings-cancel">取消</button>
+              <button class="btn btn-primary" type="button" data-testid="settings-apply">开始新对局</button>
+            </div>
+          </section>
+        </div>
+      </dialog>
+
+      <dialog class="modal modal-review" data-testid="review-dialog" aria-labelledby="review-title">
+        <div class="modal-head">
+          <div>
+            <div class="eyebrow">复盘</div>
+            <h2 class="modal-title" id="review-title">对局回放</h2>
+          </div>
+          <button class="modal-close" type="button" data-testid="review-close" aria-label="关闭复盘">×</button>
+        </div>
+        <div class="modal-scroll">
+          <div class="review-layout">
+            <div class="review-board-column">
+              <div class="board-frame review-board-frame">
+                <div class="board-canvas-wrap">
+                  <canvas id="review-canvas" data-testid="review-canvas" role="img" aria-label="复盘棋盘"></canvas>
+                </div>
+              </div>
+              <div class="review-controls" role="group" aria-label="回放控制">
+                <button class="btn btn-quiet" type="button" data-testid="review-first" aria-label="第一手">⏮</button>
+                <button class="btn btn-quiet" type="button" data-testid="review-prev" aria-label="上一手">◀</button>
+                <span class="review-step" data-testid="review-step" aria-live="polite">第 0 / 0 手</span>
+                <button class="btn btn-quiet" type="button" data-testid="review-next" aria-label="下一手">▶</button>
+                <button class="btn btn-quiet" type="button" data-testid="review-last" aria-label="最后一手">⏭</button>
+              </div>
+              <p class="review-summary" data-testid="review-summary"></p>
+            </div>
+            <div class="review-info">
+              <div class="review-source-row" data-testid="review-source-row" hidden>
+                <button class="btn btn-quiet" type="button" data-testid="review-toggle-source">查看上一局</button>
+              </div>
+              <h3 class="section-title">棋谱</h3>
+              <ol class="move-list" data-testid="review-moves"></ol>
+              <section class="review-detail" data-testid="review-detail" aria-live="polite"></section>
+            </div>
+          </div>
+          <p class="field-hint review-note" data-testid="review-analysis-note">实时分析未启用；复盘仅回放已记录的棋局数据。</p>
+        </div>
+      </dialog>
+
+      <dialog class="modal modal-confirm" data-testid="confirm-dialog" aria-labelledby="confirm-title">
+        <h2 class="modal-title" id="confirm-title">开始新对局？</h2>
+        <p class="confirm-text" data-testid="confirm-text">当前对局将被替换。</p>
+        <div class="modal-actions">
+          <button class="btn" type="button" data-testid="confirm-cancel">继续当前对局</button>
+          <button class="btn btn-primary" type="button" data-testid="confirm-accept">开始新对局</button>
+        </div>
+      </dialog>
+
+      <div class="sr-only" data-testid="live-region" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div class="sr-only" data-testid="alert-region" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
       <noscript>
         <div class="noscript-note">需要启用 JavaScript 才能连接本机引擎。</div>

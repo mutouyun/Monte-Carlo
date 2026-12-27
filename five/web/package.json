@@ -15,7 +15,7 @@
     "check:protocol": "node tools/sync-protocol.mjs --check",
     "sync:themes": "node tools/sync-themes.mjs",
     "check:themes": "node tools/sync-themes.mjs --check",
-    "test": "node --test tests/protocol.test.mjs tests/theme.test.mjs tests/gateway.test.mjs tests/render.test.mjs",
+    "test": "node --test tests/protocol.test.mjs tests/theme.test.mjs tests/gateway.test.mjs tests/render.test.mjs tests/settings.test.mjs tests/text.test.mjs",
     "test:protocol": "node --test tests/protocol.test.mjs",
     "test:theme": "node --test tests/theme.test.mjs",
     "test:gateway": "node --test tests/gateway.test.mjs",

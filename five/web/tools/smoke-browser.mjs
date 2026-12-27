@@ -448,10 +448,10 @@ async function main() {
     assert(initial.canvas && initial.canvas.width > 100 && initial.canvas.height > 100, 'Canvas backing store has size');
     assert(initial.canvas.hash !== 0, 'Canvas has non-empty pixels');
     assert(initial.geometry.includes('15 × 15'), `geometry info from state (${initial.geometry})`);
-    assert(initial.rule.includes('freestyle-gomoku'), `rule info from state (${initial.rule})`);
+    assert(initial.rule.includes('Freestyle Gomoku'), `rule info from state (${initial.rule})`);
     assert(initial.moves === '0', `move count from state (${initial.moves})`);
     assert(initial.players.includes('黑 人类') && initial.players.includes('白 AI'), `players info from state (${initial.players})`);
-    assert(initial.engine.includes('classic-mcts'), `engine info from hello (${initial.engine})`);
+    assert(initial.engine.includes('Classic MCTS'), `engine info from hello (${initial.engine})`);
     assert(initial.serverInfo.includes('five'), `server info from hello (${initial.serverInfo})`);
     assert(initial.appState === 'ready' && initial.statusState === 'ready', 'app/status state ready');
     assert(initial.session && initial.appSession, 'session info from state');
@@ -565,6 +565,7 @@ async function main() {
       try { const s = await snapshot(cdp); console.error('SMOKE last snapshot: ' + JSON.stringify({ state: s.statusState, title: s.statusTitle, sub: s.statusSub, theme: s.theme, url: s.url })); } catch { /* ignore */ }
     }
     if (chromeStderr.trim()) console.error('SMOKE chrome stderr tail: ' + chromeStderr.trim().slice(-1200));
+    if (logs.length) console.error('SMOKE gateway logs tail: ' + logs.slice(-8).join(' | '));
     if (consoleErrors.length) console.error('SMOKE browser errors: ' + JSON.stringify(consoleErrors.slice(0, 8)));
   } finally {
     try { cdp?.close(); } catch { /* ignore */ }
