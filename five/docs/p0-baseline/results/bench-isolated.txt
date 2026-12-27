@@ -1,4 +1,4 @@
-﻿five_bench: position=center hardware_concurrency=4 repeats=1
+five_bench: position=center hardware_concurrency=4 repeats=1
 columns: scenario repeat wall_ms callbacks rollouts rollouts_per_s threads(before/peak_search/after) ws_peak_kb private_peak_kb cpu%
 time-timeout0 #1 1020ms cb=1 rollouts=2760 2705.9/s thr=4/9/8 ws_peak=7760KB priv_peak=3456KB cpu=257%
 

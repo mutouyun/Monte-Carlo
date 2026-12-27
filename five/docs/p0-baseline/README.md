@@ -261,12 +261,12 @@ out\p0\bin\five_old_behavior_test.exe --slow     # 43 checks，~37s（含 31s �
 | `docs/p0-baseline/README.md` | 本说明 |
 | `docs/p0-baseline/results/*` | 本次实测原始归档：`bench.{json,csv,txt}`、`bench-isolated*.{csv,txt}`、`smoke.txt`、`old-behavior.txt`、`ctest.txt` |
 
-本次归档结果的 SHA256（生成于 2026-12-27，提交前文件；复跑会产生不同随机数值）：
+本次归档结果的 SHA256（生成于 2026-12-27；复跑会产生不同随机数值；`.txt` 日志已统一转为 UTF-8 无 BOM，方便 diff/跨工具读取）：
 
 ```
 bench.json  F56906FEBE54397DA5FCC7C9C4C6BC062F4F2CC3F2405CC7B157A1FB7E6E2D8E
 bench.csv   C677F73128955BD35C234CA00E21944268F54EC65D372E546D12B3DAF233C777
-smoke.txt   2C84C433357C940588AA10591C48550AF49B76B4FE05EEDB5AFFA3367F7038D3
+smoke.txt   236E01D15E4D1871B567EEF7CEAC10317F2563EE81A684FB0244B719EC5420A5
 ```
 
 （`bench-isolated*.csv/txt` 为两次独立进程运行；完整 CSV/JSON 含全部单次样本。）
