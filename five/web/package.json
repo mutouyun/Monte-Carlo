@@ -22,7 +22,9 @@
     "prelocal": "npm run build",
     "local": "node gateway/local-gateway.mjs",
     "presmoke": "npm run build",
-    "smoke": "node tools/smoke-browser.mjs"
+    "smoke": "node tools/smoke-browser.mjs",
+    "presmoke:faults": "npm run build",
+    "smoke:faults": "node tools/smoke-faults.mjs"
   },
   "dependencies": {
     "ws": "8.23.4"
