@@ -1,65 +1,35 @@
-# P3a Web 前端 · M3–M4 可玩界面说明
+# P3a Web 前端 · M5a 收尾说明
 
-> 分支：`feat/p3-web`（从 P2 交付头 `09e1e1a` 切出；本地提交，不 push/不合并）。
-> 范围：P3a M0–M2 底座 + **M3–M4 可玩界面**：真实落子（鼠标/键盘/225 点可访问镜像）、显式 AI 驱动/思考/取消/继续、G3 悔棋、提示、设置（规则/难度/高级搜索参数/皮肤）、基础复盘、三套皮肤、错误/断线/重连提示与 Chrome/CDP E2E。
-> 使用手册、启动选项、QA 入口和完整限制见 [`five/web/README.md`](../../web/README.md)；阶段交付、证据与截图见 `_team/reports/five-p3-web/p3a-m3m4-report.md`。
+> 分支：`feat/p3-web`（本地提交，不 push/不合并）；`five-web 0.4.0`。
+> 当前阶段：P3a M3–M4 已在 QA Stage 2 通过（对象 `7d22271`，独立 E2E 158/0、UX 走查 233/233）；本文件对应 **Stage 3 / M5a 收尾** 后的最终前端实现。
+> 完整使用手册、干净检出/演示步骤、截图与 QA 入口见 [`five/web/README.md`](../../web/README.md)；证据与提交清单见 `_team/reports/five-p3-web/p3a-m5a-report.md`。
 
-## 1. 结构
+## 1. M5a 关闭/处理项
 
-```text
-five/web/
-├─ gateway/local-gateway.mjs   # 127.0.0.1 静态服务 + 同源 /ws + Origin/token/cookie + stdio sidecar
-├─ src/
-│  ├─ main.ts / app.ts          # 启动入口；对局状态机、协议事件、设置、提示、悔棋、复盘、错误/断线
-│  ├─ a11y/board-mirror.ts      # 225 个落点按钮（roving tabindex、方向键、aria-label、指针命中）
-│  ├─ game/settings.ts          # hello/limits/rule config_schema 驱动的 GameSpec 构造与校验
-│  ├─ ui/text.ts                # 坐标、结果、错误码、搜索统计等文案格式化
-│  ├─ protocol/                 # canonical schema 1.0.1 生成类型/内嵌 schema + 校验器 + GameClient
-│  ├─ transport/                # 同源 WS、fragment token、HttpOnly cookie 重连、内存传输（测试）
-│  ├─ theme/                    # ThemeRegistry、CSS 变量/CanvasTheme、font-role、brand-mark、持久化
-│  ├─ render/                   # 几何（15 路 5 星位）、显示模型/复盘模型、Canvas 绘制器
-│  └─ styles/app.css            # 仅消费 --five-* 变量；背景程序化纹理；对话框/棋盘/复盘样式
-├─ tools/smoke-browser.mjs      # Chrome/CDP E2E（真实网关 + 真实 five_server，零 Playwright）
-├─ tests/                       # node:test 31 项（协议/主题/渲染/设置/文案/网关）
-└─ README.md                    # 安装/运行/功能/QA/限制
-```
+| 项 | 状态 | 实现/说明 |
+|---|---|---|
+| M1 默认 medium（threads=2）无实时思考进度 | 已修复（C++） | C++ `fix/m1-progress` `df183de`（多线程聚合 progress，约 100ms 节流）已 cherry-pick 为 `c0fed2d`；前端 E2E 验证默认 medium 收到 7 次进度、候选 5 条、线程 2；`thinking` 标准视图与候选环持续更新 |
+| M2 模型行显示注册表+内部错误码 | 已修复 | `effectiveModelLabels` 只读取本局 `players.*.search` 的 `model_id`/`evaluator_id`；classic-mcts 无模型时整行隐藏；不再出现 `nn-preview`/`model_not_found`/“不可用”；新增单测与 E2E 断言 |
+| N1 终局主按钮层级 | 已修复 | “再来一局”在终局为 accent primary；“悔棋”始终 outline/次按钮；普通回合/思考中不强调悔棋；E2E 断言 `newGamePrimary`/`undoPrimary` |
+| N2/O4 思考信息级别 | 已按推荐实现 | 默认标准：用时/模拟数/深度/NPS/候选；`详细信息` 折叠区：线程/节点/评估/种子/引擎/候选 Q/分数/停止原因；Q 绝不称胜率；搜索卡、提示卡一致 |
+| N5 开发元信息清理 | 已修复 | 顶栏仅显示连接状态（正在连接…/已连接/未连接）；设置不显示主题 id/版本/scheme；皮肤选项只有中文名与“浅色/深色 · 默认”；`package.json`、`package-lock.json`、`CLIENT_INFO`、协议客户端默认版本统一 `0.4.0` |
+| 网关 `--eof-grace-ms 0` | 已启用 | 默认 sidecar 参数 `--transport stdio --eof-grace-ms 0`；保留 6s 强制回收兜底；网关测试/E2E 复跑通过 |
+| 旧 M0–M2 `browser_smoke.mjs` | 由 QA 归档/停用 | 该脚本在 QA 报告目录（`_team/reports/five-p3a-qa/scripts/`），不是前端代码；当前浏览器门禁为 `npm run smoke` 与 `npm run smoke:faults`。前端未改他人报告脚本，请 QA 在 Stage 3 归档旧脚本 |
+| A7 glyph 首帧零闪 | 可选，未做 | 主题色/纹理/pattern 已首帧预置；B/C 刷新时品牌 glyph 仍在 JS 启动后替换（极短可能先显示“五”），记入已知限制 |
+| M5a E2E 补齐 | 已实现 | 真实引擎：M1 进度、AI 先手、白方胜、提示取消/按此落子、黑胜、终局/思考中/普通悔棋、复盘、断线镜像、错误态、焦点环/aria-live/reduced-motion；fake sidecar：`version_conflict`→get_state 对账、AI `outcome=error`→手动重试、满盘和棋（canonical 5×5 fixture）、200 子长局 + 高频候选 |
+| 性能 | 已优化/测量 | 渲染器缓存静态层（材质/网格/棋子/末手等），候选/提示/悬浮仅重绘动态层；200 子长局 headless 就绪约 0.5–2.4s；80 次 40Hz thinking 下 81 次 DOM 更新、候选 5、long task 3 次（共享主机软件渲染观测） |
 
-## 2. 关键决策
+## 2. 结构与边界
 
-- **只经协议访问引擎**：`hello → 自动 new_game → state` 是唯一数据来源；落子/合法点/禁手/胜负/胜线/统计/记录全部来自 `StateSnapshot`、`SearchFinishedPayload`、`GameRecord` 等协议数据。UI 不计算规则、不乐观落子、不本地判胜；`GameClient` 仍按 session/state_version/request_id 过滤旧消息。
-- **本地形态与安全**：P3a 不安装 Rust/Tauri/Electron；Node 网关只绑 `127.0.0.1`，提供静态 dist 与同源 `/ws`；Host/Origin/路径/子协议精确校验、CSP、无 CORS、路径穿越防护、每次启动随机 token、token 只经 fragment → 内存 → WS 子协议且不入日志/存储/UI。token 握手成功后下发不透明 HttpOnly session cookie 用于刷新重连（不是 token，仅网关内存映射）；每一个 WS 对应一个 `five_server --transport stdio` sidecar，关闭/崩溃/网关退出回收；单活动 WS。刷新/重新连接会启动新 sidecar/新会话并回到默认新局，旧局不恢复；断线时界面保留棋盘并显示锁定层说明。
-- **对局状态**：显式 `request_ai`，不自动重试；`ai_thinking` 思考卡显示真实 `thinking` 字段（在事件到达前显示本地等待时间），取消 → 暂停在 `ai_turn` 不落子；可「让 AI 继续走」或悔棋；`outcome=completed` 正常落子/终局，`outcome=error` 暂停 + 本地化错误 + 手动重试，缺 state 时 `get_state` 对账。`game_over` 以 `state.result` 为权威（含和棋/五连/胜线/禁手结果）。
-- **悔棋（G3 默认）**：只调用 `undo()`（不显式 `plies`）；服务端取消活动搜索（`superseded`）后返回完整 `state`；`ai_thinking` 中允许直接悔棋；终局可悔；无人类着法时按钮禁用并本地化提示；`applied_plies`/`UndoData.state` 按客户端版本去重采用。
-- **提示**：`request_hint` 不改 `state_version`、不落子；支持取消/忽略/按此落子；提示搜索与 AI 思考互斥由相位与按钮状态控制；`analyze` 不支持时不显示分析入口，复盘说明「实时分析未启用」。
-- **设置**：规则下拉来自 `hello.rules`，规则字段由 `config_schema` 动态渲染（当前 `overline_win`）；难度/引擎/模型/limits 全部读 hello；我执黑/白/双人；高级搜索参数可覆盖且在提交前按 `hello.limits` 校验，留空使用难度默认；所有对局设置在下一次 `new_game` 生效，有落子时确认；不静默截断，服务端错误再提示。P3a 不调用 `set_options`。
-- **皮肤**：入口在「设置 → 通用与外观 → 皮肤」（A/B/C 单选、即时生效、`localStorage["five.theme_id"]`、未知/损坏回退 A、首帧前由 `theme-boot.js` 应用）；换肤不发协议、不改 session/state_version、不中断搜索；只有品牌标记 glyph 与皮肤选择器自身名称可随皮肤变化，`document.title` 固定 `five · 五子棋`。CSS 变量与 CanvasTheme 同源；`CanvasTheme` 携带 `surfaceRaised`（胜线 HALO）与 `motion`。
-- **视觉/UX 对齐**：15 路 5 星位；三套程序化背景纹理；末手点+环、候选环+序号、提示环+光晕、胜线/五子环/端点 HALO、禁手 × + 文本原因；白子 `stroke` 最小线宽、C 黑子 `rim` 360° + `edgeLight` 0.05π→0.95π 渐变弧；字体 role（serif→display 等）映射；背景纹理/标题/图标随主题变量。
-- **可访问性基础**：225 个可落点按钮（roving tabindex；方向键/ Home/End；Enter/Space 激活；`aria-label` 含坐标/棋子/可落性/末手/禁手原因）；鼠标点击同一图层；全局焦点环双环；`aria-live` 状态/警告；模态框原生 `<dialog>` + 确认/关闭按钮；`prefers-reduced-motion` 折叠动效与落子动画；快捷键 `U` 悔棋、`H` 提示、`Esc` 取消思考/提示（无模态框且非输入控件时）。
-- **复盘**：仅 `hello.capabilities` 含 `record` 时显示；`get_record` 当前会话；只读回放步骤 0..N、棋谱列表、逐手详情（AI 录制的 `visits` 候选、`root_value` Q、`simulations`、`elapsed_ms`、`search_stats` 真实字段；人类无 trace）；上一步/下一步/首尾/←→/Home/End；不做实时分析。新局前在内存尽力缓存上一局，空的新局默认显示上一局并可切回本局/上一局。
+- 前端仍只经协议 v1 访问引擎，不复制规则；协议/schema 1.0.1 未改；无新依赖（仅 `ws`、`vite`、`typescript`）。
+- 安装/运行/手动演示/无 token 错误态/安全模型（127.0.0.1、Origin/token/cookie/CSP/无 CORS、单 WS 单 sidecar、token 不落日志/存储/UI）以 [`five/web/README.md`](../../web/README.md) 为准。
+- 干净检出需 Node >=24、网络安装 npm 依赖、系统 Chrome（E2E），并用 `five/scripts/build.ps1 -Preset p2-release` 构建 `five_server.exe`（或 `FIVE_SERVER_BIN` 指向当前源码二进制）。
+- 故障/和棋/性能场景的 fake sidecar 仅测试用，payload 来自 canonical fixtures；不参与 `npm run local`，不是游戏规则实现。
+- 测试：`npm test` 现为 **32 项**（protocol 5 / theme 9 / render 4 / settings 5 / text 5 / gateway 4）；`npm run smoke` 19 张 + `npm run smoke:faults` 3 张 `p3a-*` 截图。最终验证日志与 QA 入口见 `five/web/README.md` 与 M5a 报告。
 
-## 3. 验证入口（QA/发布）
+## 3. 仍待独立验收/后续
 
-```powershell
-cd D:\Develop\github\Monte-Carlo\five\web
-npm ci
-npm run check:protocol
-npm run check:themes
-npm run typecheck
-npm test
-npm run build
-npm run smoke
-```
-
-- `npm test`：31 项 Node 测试（协议 fixtures 48/25/48、GameClient 过滤/搜索/undo/错误；主题 schema/hash/回退/持久化/首帧脚本/固定标题/glyph/字体 role；15 路 5 星位与回放/候选模型；设置构造/校验/limits/执白/双人；文案/错误/统计；网关安全与真实 `five_server` hello/new_game/崩溃回收）。
-- `npm run smoke`：E2E 覆盖初始 A、设置内三皮肤切换与持久化、cookie 重载、设置校验、键盘/鼠标落子、AI 思考/取消/恢复、思考中换肤不中断搜索、正常/思考中/终局悔棋、提示取消/结果/按此落子、复盘（AI trace、上一局）、双人九手五连终局、AI 先手（我执白）、三皮肤终局与 1100×760 紧凑视口、侧车被杀 → 断线锁定 → 重新连接、无 token/无 cookie 错误态三皮肤与按钮可读性、token 卫生；截图在 `_team/reports/five-p3-web/screenshots/p3a-*.png`。
-- 手动演示：`npm run local`（自动打开浏览器）或 `--no-open`（仅自动化/调试，不打印 token）；操作步骤见 `five/web/README.md` 的 QA 清单。
-
-## 4. 边界与已知限制
-
-- P3a 不包含实时分析（`analyze`）、开局/禁手规则插件（服务端当前仅 freestyle-gomoku）、音效、Tauri/Electron 打包、3D、完整读屏/系统缩放验收；这些在 P3b/P3c 或后续阶段。
-- 仅本机 Chrome 159 headless/CDP（DPR=1、1440×900、1100×760）实跑；Edge/WebView2、其他 DPR/缩放、NVDA 未验证。`npm run local` 自动弹出默认浏览器未在无人值守环境验证（页面/网关/sidecar 由 smoke 验证）。
-- 上一局复盘缓存仅内存；刷新/重连/关页即丢。无本地存储的棋谱导出。
-- 主题 glyph 首帧可能极短显示静态「五」（UX 已记录非阻塞）；主题色/纹理首帧已应用。
-- 主题/协议源更新后需分别 `npm run sync:themes` / `npm run sync:protocol` 并复跑测试/smoke；`check:*` 会检测漂移。`docs/design` 与 `docs/architecture` 未跟踪、未 `git add`。
-- 网关仅回环 HTTP/WS（无 TLS），单活动 WS，无多窗口共享；断线重连是新局，不恢复旧局；cookie 语义已由 QA 安全复核记录。
-- 服务端分支历史含 `d1a2cea`（可选 `--eof-grace-ms`），网关仍用 stdio EOF 排空 + 6s 强制回收；是否采用由 P3/P4 合并协调。
+- QA/发布在 M5a 最终 HEAD 重跑 Stage 3 门禁（含 M1/M2/N1/N2/N5、新 E2E、当前 32 单测、网关回收、干净构建与依赖/主题/协议不变量）并给出最终 P3a PASS。
+- UX/视觉在最终 HEAD 重跑最终走查（含 1440/1100/1024 视口、DPR2 抽查、A/B/C 关键状态与最终评审图），确认 M1/M2/N1/N2/N5 关闭。
+- 后续（P3b/P3c）：完整读屏/系统缩放/Edge/WebView2、Tauri/Electron、3D、主题包/导入、`analyze` 实时分析（若协议后续支持）、棋谱导出/多窗口。A7 glyph 首帧零闪为可选优化。
+- 未 push/未合并；`five/docs/design/`、`five/docs/architecture/` 未跟踪、未 `git add`；push/合并/归档需用户或 Chief 单独批准。
