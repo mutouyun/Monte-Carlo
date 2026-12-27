@@ -8,6 +8,7 @@ import { DEFAULT_THEME_ID, THEMES, THEME_MANIFEST } from '../src/theme/themes.ge
 import { THEME_SCHEMA } from '../src/theme/theme-schema.generated.ts';
 import { THEME_CSS_VARS } from '../src/theme/theme-css.generated.ts';
 import { ThemeRegistry } from '../src/theme/theme-registry.ts';
+import { ThemeController } from '../src/theme/theme-controller.ts';
 import { themeToCanvasTheme } from '../src/theme/canvas-theme.ts';
 import {
   THEME_STORAGE_KEY,
@@ -169,6 +170,45 @@ test('theme persistence key/fallback contract: five.theme_id, default a-ink, unk
   assert.equal(degraded.theme.theme_id, 'a-ink');
   assert.equal(degraded.fallbackUsed, false);
   assert.equal(resolveThemeSelection(registry, null).theme.theme_id, 'a-ink');
+});
+
+test('ThemeController switches skins without changing document.title or other copy', () => {
+  const attrs = new Map();
+  const props = new Map();
+  const root = {
+    style: {
+      colorScheme: '',
+      setProperty(key, value) { props.set(key, String(value)); },
+      removeProperty(key) { props.delete(key); },
+    },
+    setAttribute(key, value) { attrs.set(key, String(value)); },
+  };
+  const fakeDocument = { title: 'five · 五子棋' };
+  const previousDocument = globalThis.document;
+  globalThis.document = fakeDocument;
+  try {
+    const storage = fakeStorage();
+    const controller = new ThemeController(new ThemeRegistry(), root, storage);
+    assert.equal(fakeDocument.title, 'five · 五子棋');
+    assert.equal(attrs.get('data-theme'), 'a-ink');
+
+    assert.equal(controller.switchTheme('b-studio'), true);
+    assert.equal(fakeDocument.title, 'five · 五子棋');
+    assert.equal(attrs.get('data-theme'), 'b-studio');
+    assert.equal(attrs.get('data-scheme'), 'light');
+    assert.equal(storage.getItem('five.theme_id'), 'b-studio');
+    assert.ok(props.has('--five-color-accent-primary'));
+
+    assert.equal(controller.switchTheme('c-instrument'), true);
+    assert.equal(fakeDocument.title, 'five · 五子棋');
+    assert.equal(attrs.get('data-theme'), 'c-instrument');
+    assert.equal(attrs.get('data-scheme'), 'dark');
+    assert.equal(root.style.colorScheme, 'dark');
+    assert.equal(fakeDocument.title, 'five · 五子棋');
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  }
 });
 
 test('pre-paint theme-boot.js is generated with the contract key/default and carries no token or remote URLs', () => {

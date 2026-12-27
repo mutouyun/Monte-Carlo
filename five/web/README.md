@@ -122,7 +122,7 @@ npm run local
 - `ThemeRegistry` 用 Theme v1 schema 在运行时校验三套主题；未知/无效 → 回退 `a-ink`；缺少默认主题直接抛错（构建/测试可发现）。
 - 运行时：
   - `public/theme-boot.js`（阻塞式外部脚本，CSP `script-src 'self'` 允许）在首帧前读取 `localStorage["five.theme_id"]`，设置 `data-theme`/`data-scheme`/`color-scheme` 并批量注入 `--five-*` CSS 变量，避免闪皮肤；无外部依赖、无 token 处理。
-  - `ThemeController`：切换时替换 CSS 变量表、更新 `data-theme`/`data-scheme`/`document.title`，通过 `CanvasThemeAdapter` 生成 `CanvasTheme` 并触发 Canvas 重绘；不刷新页面、不发协议、不改变对局/会话/`state_version`；`localStorage["five.theme_id"]` 写入失败仅本次会话生效；未知 id 被忽略（UI 不会触发）。设置入口在侧栏"皮肤"（A/B/C 单选，角色 radio，`aria-checked`）；评审原型底部快捷切换不属于产品 UI。
+  - `ThemeController`：切换时替换 CSS 变量表、更新 `data-theme`/`data-scheme`/`color-scheme`，通过 `CanvasThemeAdapter` 生成 `CanvasTheme` 并触发 Canvas 重绘；不刷新页面、不发协议、不改变对局/会话/`state_version`；浏览器标题固定为 `five · 五子棋`，不随皮肤变化；`localStorage["five.theme_id"]` 写入失败仅本次会话生效；未知 id 被忽略（UI 不会触发）。设置入口在侧栏"皮肤"（A/B/C 单选，角色 radio，`aria-checked`）；评审原型底部快捷切换不属于产品 UI。
   - `theme-css.generated.ts` / `theme-boot.js`：由同一份主题 JSON 生成的 `--five-*` 变量表（命名遵循契约 §4.12：`--five-color-*`、`--five-font-*`、`--five-space-*`、`--five-radius-*`、`--five-shadow-*`、`--five-motion-*`、`--five-focus-*`、`--five-bg-*`、`--five-board-*`、`--five-comp-*`）；当前每套约 276–277 个变量。
   - `src/styles/app.css` 不写死颜色值，只消费 `--five-*`。
 - Canvas 2D（M0–M2 棋盘壳）：`computeGeometry(canvasSize, state.geometry.size, theme.board.margin)` 参数化棋盘路数/边距/星位/坐标；`BoardRenderer` 只读 `CanvasTheme`（木/桦/石板渐变、程序化纹理、网格/星位/坐标、黑白子渐变、A/B `stroke`/阴影、C `edgeLight` 轮廓、末手标记）；不写死 15×5；不读取协议/规则。当前为**空棋盘/壳**级绘制（尚无候选/提示/胜线/禁手/键盘光标/落子动画；M3 补齐）。

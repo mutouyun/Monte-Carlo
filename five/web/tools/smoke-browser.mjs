@@ -435,6 +435,7 @@ async function main() {
     await loaded.catch(() => {});
     const initial = await waitForReady(cdp);
     assert(initial.theme === 'a-ink', `initial theme is a-ink (got ${initial.theme})`);
+    assert(initial.title === 'five · 五子棋', `static document title (got ${JSON.stringify(initial.title)})`);
     assert(initial.scheme === 'light', 'initial scheme light');
     assert(initial.checkedTheme === 'a-ink', 'a-ink checked in switcher');
     assert(initial.themeOptions === 3, 'three built-in theme options');
@@ -467,6 +468,7 @@ async function main() {
     assert(b.localStorageTheme === 'b-studio', `B persisted (${b.localStorageTheme})`);
     assert(b.appSession === initial.appSession && b.appStateVersion === initial.appStateVersion, 'theme switch B leaves session/version unchanged');
     assert(b.canvas.hash !== initial.canvas.hash, 'Canvas pixels change for B');
+    assert(b.title === initial.title, `theme switch to B keeps document.title (got ${JSON.stringify(b.title)})`);
     assert(!b.bodyText.includes(gateway.token) && !b.storageDump.includes(gateway.token), 'token absent after B switch');
     const shotB = await writeShot(cdp, args.outDir, 'm0m2-b-studio.png');
 
@@ -481,6 +483,7 @@ async function main() {
     assert(c.localStorageTheme === 'c-instrument', `C persisted (${c.localStorageTheme})`);
     assert(c.appSession === initial.appSession && c.appStateVersion === initial.appStateVersion, 'theme switch C leaves session/version unchanged');
     assert(c.canvas.hash !== initial.canvas.hash && c.canvas.hash !== b.canvas.hash, 'Canvas pixels differ for A/B/C');
+    assert(c.title === initial.title, `theme switch to C keeps document.title (got ${JSON.stringify(c.title)})`);
     assert(!c.bodyText.includes(gateway.token) && !c.storageDump.includes(gateway.token), 'token absent after C switch');
     const shotC = await writeShot(cdp, args.outDir, 'm0m2-c-instrument.png');
 
@@ -490,6 +493,7 @@ async function main() {
     await loadedAgain.catch(() => {});
     const reloaded = await waitForReloadReady(cdp);
     assert(reloaded.theme === 'c-instrument', `persisted theme after reload (${reloaded.theme})`);
+    assert(reloaded.title === initial.title, `reload keeps document.title (got ${JSON.stringify(reloaded.title)})`);
     assert(reloaded.localStorageTheme === 'c-instrument', 'localStorage still c-instrument after reload');
     assert(reloaded.scheme === 'dark' && reloaded.accent === themeC.tokens.color.accent.primary, 'C theme variables reapplied after reload');
     assert(reloaded.checkedTheme === 'c-instrument', 'C checked after reload');

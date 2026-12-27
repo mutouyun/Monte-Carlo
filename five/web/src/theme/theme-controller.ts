@@ -68,8 +68,5 @@ export class ThemeController {
     this.root.setAttribute('data-theme', theme.theme_id);
     this.root.setAttribute('data-scheme', theme.preferred_scheme);
     this.root.style.colorScheme = theme.preferred_scheme;
-    if (typeof document !== 'undefined') {
-      document.title = `five · 五子棋 — ${theme.name}`;
-    }
   }
 }
