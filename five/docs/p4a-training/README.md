@@ -84,7 +84,7 @@ node tools\training-trace-contract-check.mjs <full-dir>
 ```powershell
 cd D:\Develop\github\Monte-Carlo\five
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Preset p4a-release -Test
-# -> out\p4a\bin\five_train_gen.exe；CTest 11/11（含 training.train_gen_smoke、training.trace_contract_smoke 与 training.shard_merge_smoke）
+# -> out\p4a\bin\five_train_gen.exe；CTest 12/12（含 training.train_gen_smoke、training.trace_contract_smoke、training.shard_merge_smoke 与 A3 纯测试 search.onnx_evaluator_contract）
 
 # 复现数字字节级一致的 smoke（dataset_id/created-at 固定）：
 .\out\p4a\bin\five_train_gen.exe --out D:\Develop\github\_team\artifacts\five\train-a1-smoke-20261227 ^
