@@ -178,6 +178,8 @@ export interface StatItem {
 
 export interface SearchStatsContext {
   depthSemantics?: DepthSemantics;
+  /** false = standard thinking view (time/simulations/depth/nps only). */
+  detail?: boolean;
 }
 
 export function searchStatItems(stats: SearchStats | null | undefined, ctx: SearchStatsContext = {}): StatItem[] {
@@ -187,9 +189,17 @@ export function searchStatItems(stats: SearchStats | null | undefined, ctx: Sear
   if (typeof stats.simulations === 'number') items.push({ key: 'simulations', label: '模拟', value: formatInt(stats.simulations) });
   if (typeof stats.depth === 'number') items.push({ key: 'depth', label: depthLabel(ctx.depthSemantics), value: formatInt(stats.depth) });
   if (typeof stats.nps === 'number') items.push({ key: 'nps', label: 'NPS', value: formatInt(stats.nps) });
-  if (typeof stats.threads_effective === 'number') items.push({ key: 'threads', label: '线程', value: String(stats.threads_effective) });
-  if (typeof stats.evaluations === 'number') items.push({ key: 'evaluations', label: '评估', value: formatInt(stats.evaluations) });
+  if (ctx.detail !== false) {
+    if (typeof stats.threads_effective === 'number') items.push({ key: 'threads', label: '线程', value: String(stats.threads_effective) });
+    if (typeof stats.evaluations === 'number') items.push({ key: 'evaluations', label: '评估', value: formatInt(stats.evaluations) });
+  }
   return items;
+}
+
+export function candidateSummaryText(candidate: Candidate): string {
+  const coord = coordLabel(candidate);
+  if (typeof candidate.visits === 'number') return `${coord} · ${formatInt(candidate.visits)} 次访问`;
+  return coord;
 }
 
 export function candidateText(candidate: Candidate): string {

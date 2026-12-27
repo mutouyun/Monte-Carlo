@@ -6,9 +6,11 @@ import './styles/app.css';
 import { DEFAULT_CAPABILITIES, GameClient } from './protocol/client.ts';
 import { PROTOCOL_SCHEMA } from './protocol/generated/protocol-schema.generated.ts';
 import type {
+  Candidate,
   GameRecord,
   GameSpec,
   HelloResponseData,
+  SearchStats,
   SearchFinishedPayload,
   StateSnapshot,
   ThinkingPayload,
@@ -43,6 +45,7 @@ import {
   type SettingsError,
 } from './game/settings.ts';
 import {
+  candidateSummaryText,
   candidateText,
   coordLabel,
   describeError,
@@ -123,6 +126,8 @@ const searchTimer = getEl<HTMLElement>('search-timer');
 const searchSub = getEl<HTMLElement>('search-sub');
 const searchStats = getEl<HTMLElement>('search-stats');
 const candidateList = getEl<HTMLOListElement>('candidate-list');
+const searchDetails = getEl<HTMLDetailsElement>('search-details');
+const searchDetailsBody = getEl<HTMLElement>('search-details-body');
 const cancelButton = getEl<HTMLButtonElement>('cancel-button');
 const resumeAiButton = getEl<HTMLButtonElement>('resume-ai-button');
 const hintCard = getEl<HTMLElement>('hint-card');
@@ -131,6 +136,8 @@ const hintMeta = getEl<HTMLElement>('hint-meta');
 const hintSub = getEl<HTMLElement>('hint-sub');
 const hintStats = getEl<HTMLElement>('hint-stats');
 const hintCandidates = getEl<HTMLOListElement>('hint-candidates');
+const hintDetails = getEl<HTMLDetailsElement>('hint-details');
+const hintDetailsBody = getEl<HTMLElement>('hint-details-body');
 const hintApplyButton = getEl<HTMLButtonElement>('hint-apply-button');
 const hintIgnoreButton = getEl<HTMLButtonElement>('hint-ignore-button');
 const hintCancelButton = getEl<HTMLButtonElement>('hint-cancel-button');
@@ -394,6 +401,45 @@ function fillCandidates(container: HTMLOListElement, texts: string[]): void {
     container.append(li);
   });
   container.hidden = texts.length === 0;
+}
+
+function fillDetailLines(container: HTMLElement, lines: string[]): void {
+  container.replaceChildren();
+  for (const line of lines) {
+    const p = document.createElement('p');
+    p.className = 'detail-line';
+    p.textContent = line;
+    container.append(p);
+  }
+}
+
+/**
+ * O4 "standard + collapsible details": Q/score/threads/stop reason and other
+ * diagnostic fields stay inside the disclosure, never in the default card.
+ */
+function searchDetailLines(
+  stats: SearchStats | null | undefined,
+  candidates: ReadonlyArray<Candidate> | null | undefined,
+  stopReason?: string | null,
+): string[] {
+  const lines: string[] = [];
+  if (stats) {
+    if (typeof stats.threads_effective === 'number') lines.push(`线程：${stats.threads_effective}`);
+    if (typeof stats.nodes === 'number') lines.push(`节点：${formatInt(stats.nodes)}`);
+    if (typeof stats.evaluations === 'number') lines.push(`评估：${formatInt(stats.evaluations)}`);
+    if (typeof stats.seed_used === 'string' && stats.seed_used) lines.push(`种子：${stats.seed_used}`);
+    if (stats.engine_id) lines.push(`引擎：${engineDisplay(stats.engine_id)}${stats.engine_version ? ` v${stats.engine_version}` : ''}`);
+    if (stats.fallback_used) lines.push(`回退：${fallbackReasonLabel(stats.fallback_reason)}`);
+  }
+  if (stopReason) lines.push(`停止原因：${stopReasonLabel(stopReason)}`);
+  const list = Array.isArray(candidates) ? candidates.slice(0, 5) : [];
+  if (list.length > 0) {
+    lines.push('候选详情：');
+    list.forEach((candidate, index) => {
+      lines.push(`${index + 1}. ${candidateText(candidate)}`);
+    });
+  }
+  return lines;
 }
 
 // ---------------- status / controls ----------------
@@ -874,6 +920,9 @@ function updateSearchCardVisibility(): void {
 function renderSearchCard(): void {
   updateSearchCardVisibility();
   if (searchCard.hidden || !lastState) {
+    searchDetails.open = false;
+    searchDetails.hidden = true;
+    searchDetailsBody.replaceChildren();
     syncDetailsVisibility();
     return;
   }
@@ -900,14 +949,16 @@ function renderSearchCard(): void {
     sub = aiRequestPending ? '正在请求 AI 思考…' : sub;
   }
   searchSub.textContent = sub;
-  const items = supports('search_stats') && thinking ? searchStatItems(thinking.stats, { depthSemantics: depthSemanticsFor(thinking.stats) }) : [];
+  const stats = supports('search_stats') && thinking ? thinking.stats : null;
+  const items = stats ? searchStatItems(stats, { depthSemantics: depthSemanticsFor(stats), detail: false }) : [];
   fillStats(searchStats, items);
   const canShowCandidates = supports('thinking_candidates') && !!thinking && Array.isArray(thinking.candidates) && thinking.candidates.length > 0;
-  if (canShowCandidates && thinking) {
-    fillCandidates(candidateList, thinking.candidates.slice(0, 5).map(candidateText));
-  } else {
-    fillCandidates(candidateList, []);
-  }
+  const visibleCandidates = canShowCandidates && thinking ? thinking.candidates.slice(0, 5) : [];
+  fillCandidates(candidateList, visibleCandidates.map(candidateSummaryText));
+  const detailLines = searchDetailLines(stats, visibleCandidates);
+  fillDetailLines(searchDetailsBody, detailLines);
+  searchDetails.hidden = detailLines.length === 0;
+  if (searchDetails.hidden) searchDetails.open = false;
   cancelButton.hidden = state.phase !== 'ai_thinking';
   cancelButton.disabled = cancelPending;
   cancelButton.textContent = cancelPending ? '正在取消…' : '取消思考';
@@ -932,6 +983,9 @@ function renderHintCard(): void {
   const visible = active && appPhase === 'ready' && !!lastState;
   hintCard.hidden = !visible;
   if (!visible) {
+    hintDetails.open = false;
+    hintDetails.hidden = true;
+    hintDetailsBody.replaceChildren();
     syncDetailsVisibility();
     return;
   }
@@ -941,13 +995,18 @@ function renderHintCard(): void {
   if (result) {
     const best = result.best;
     hintTitle.textContent = best ? `建议 ${coordLabel(best)}` : '提示';
-    hintMeta.textContent = result.stop_reason ? stopReasonLabel(result.stop_reason) : '';
+    hintMeta.textContent = '';
     hintSub.textContent = best
       ? `引擎建议落在 ${coordLabel(best)}。提示不会自动落子，也不会改变对局版本。`
       : '引擎已完成搜索，但没有给出有效落点。';
-    fillStats(hintStats, searchStatItems(result.stats, { depthSemantics: depthSemanticsFor(result.stats) }));
+    const resultStats = supports('search_stats') ? result.stats : null;
+    fillStats(hintStats, resultStats ? searchStatItems(resultStats, { depthSemantics: depthSemanticsFor(resultStats), detail: false }) : []);
     const candidates = Array.isArray(result.candidates) ? result.candidates.slice(0, 5) : [];
-    fillCandidates(hintCandidates, candidates.map(candidateText));
+    fillCandidates(hintCandidates, candidates.map(candidateSummaryText));
+    const detailLines = searchDetailLines(resultStats, candidates, result.stop_reason);
+    fillDetailLines(hintDetailsBody, detailLines);
+    hintDetails.hidden = detailLines.length === 0;
+    if (hintDetails.hidden) hintDetails.open = false;
     hintApplyButton.hidden = false;
     hintApplyButton.disabled = !best || !state || state.phase !== 'human_turn' || busyMove !== null || undoInFlight;
     hintIgnoreButton.hidden = false;
@@ -962,6 +1021,9 @@ function renderHintCard(): void {
     hintSub.textContent = hintError;
     fillStats(hintStats, []);
     fillCandidates(hintCandidates, []);
+    fillDetailLines(hintDetailsBody, []);
+    hintDetails.hidden = true;
+    hintDetails.open = false;
     hintApplyButton.hidden = true;
     hintIgnoreButton.hidden = false;
     hintIgnoreButton.textContent = '关闭';
@@ -972,9 +1034,14 @@ function renderHintCard(): void {
   hintTitle.textContent = hintCancelPending ? '正在取消提示…' : '正在计算提示…';
   hintMeta.textContent = thinking ? formatMs(thinking.elapsed_ms ?? thinking.stats?.elapsed_ms) : '';
   hintSub.textContent = '提示只给出建议，不会自动落子，也不会改变对局版本。';
-  fillStats(hintStats, thinking && supports('search_stats') ? searchStatItems(thinking.stats, { depthSemantics: depthSemanticsFor(thinking.stats) }) : []);
+  const hintStatSource = thinking && supports('search_stats') ? thinking.stats : null;
+  fillStats(hintStats, hintStatSource ? searchStatItems(hintStatSource, { depthSemantics: depthSemanticsFor(hintStatSource), detail: false }) : []);
   const candidates = thinking && supports('thinking_candidates') && Array.isArray(thinking.candidates) ? thinking.candidates.slice(0, 5) : [];
-  fillCandidates(hintCandidates, candidates.map(candidateText));
+  fillCandidates(hintCandidates, candidates.map(candidateSummaryText));
+  const detailLines = searchDetailLines(hintStatSource, candidates);
+  fillDetailLines(hintDetailsBody, detailLines);
+  hintDetails.hidden = detailLines.length === 0;
+  if (hintDetails.hidden) hintDetails.open = false;
   hintApplyButton.hidden = true;
   hintIgnoreButton.hidden = true;
   hintCancelButton.hidden = false;

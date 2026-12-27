@@ -1045,6 +1045,24 @@ dialog.modal-confirm {
   margin-bottom: 8px;
 }
 
+.info-details {
+  margin-top: 10px;
+}
+
+.info-details .detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-line {
+  margin: 0;
+  color: var(--five-color-text-secondary);
+  font-size: var(--five-font-scale-small-size);
+  line-height: var(--five-font-scale-small-line-height);
+  overflow-wrap: anywhere;
+}
+
 .rule-fields {
   margin-top: 4px;
 }

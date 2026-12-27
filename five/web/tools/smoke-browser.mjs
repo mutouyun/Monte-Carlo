@@ -288,10 +288,17 @@ const SNAPSHOT_EXPR = `(() => {
     hintHidden: hidden('hint-card'),
     hintTitle: text('hint-title'),
     hintSub: text('hint-sub'),
+    hintMeta: text('hint-meta'),
     hintStats: text('hint-stats'),
     hintCandidates: text('hint-candidates'),
     hintCandidateCount: qa('[data-testid="hint-candidates"] li').length,
     hintCandidatesLimit: text('hint-candidates-limit'),
+    searchDetailsHidden: hidden('search-details'),
+    searchDetailsOpen: !!q('[data-testid="search-details"]')?.open,
+    searchDetailsText: text('search-details-body'),
+    hintDetailsHidden: hidden('hint-details'),
+    hintDetailsOpen: !!q('[data-testid="hint-details"]')?.open,
+    hintDetailsText: text('hint-details-body'),
     duplicateTestIds: (() => {
       const seen = new Map();
       for (const el of qa('[data-testid]')) {
@@ -626,6 +633,7 @@ async function main() {
     assert(initial.undoDisabled === true && initial.hintButtonDisabled === false && initial.reviewDisabled === false, 'initial control availability');
     assert(initial.undoPrimary === false && initial.newGamePrimary === false, 'normal turns do not emphasize undo or new game');
     assert(initial.undoHidden === false && initial.hintButtonHidden === false && initial.reviewHidden === false, 'undo/hint/review entries visible');
+    assert(initial.searchDetailsHidden === true && initial.hintDetailsHidden === true, 'detailed search disclosures start hidden with their cards');
     assert(initial.duplicateTestIds.length === 0, `data-testid values are unique (${initial.duplicateTestIds.join(',')})`);
     assert(initial.settingsOpen === false, 'settings dialog starts closed');
     assert(!initial.bodyText.includes('M0–M2') && !initial.bodyText.includes('M0-M2') && !initial.bodyText.includes('schema 1.0.1') && !initial.bodyText.includes('棋盘壳'), 'development labels removed');
@@ -757,6 +765,9 @@ async function main() {
     s = await waitFor(cdp, 'hint result', (x) => x.hintHidden === false && /^建议 /.test(x.hintTitle) && x.hintApplyHidden === false, 15000);
     assert(s.moves === '0' && s.phase === 'human_turn', 'hint does not place a stone or change turn');
     assert(s.hintStats.includes('模拟') && s.hintCandidates.includes('次访问') && s.hintCandidateCount > 0, `hint shows real search fields and candidate items (${s.hintStats}; items=${s.hintCandidateCount})`);
+    assert(!s.hintStats.includes('线程') && !s.hintCandidates.includes('Q ') && !s.hintCandidates.includes('分数 ') && s.hintMeta === '', 'hint standard view omits diagnostics and stop reason');
+    assert(s.hintDetailsHidden === false && s.hintDetailsOpen === false && s.hintDetailsText.includes('线程') && s.hintDetailsText.includes('停止原因')
+      && s.hintDetailsText.includes('Q ') && s.hintDetailsText.includes('分数 '), `hint details hold diagnostics and Q/score (${s.hintDetailsText.slice(0, 160)})`);
     const hintVersion = s.stateVersion;
     const shotHintB = await writeShot(cdp, args.outDir, 'p3a-hint-b-studio.png');
     await clickTestId(cdp, 'hint-apply-button');

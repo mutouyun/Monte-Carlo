@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   candidateText,
+  candidateSummaryText,
   columnLabel,
   coordLabel,
   describeError,
@@ -70,6 +71,11 @@ test('search stats show real fields only and label Q as Q (never win rate)', () 
   assert.deepEqual(searchStatItems(null), []);
   assert.equal(candidateText({ x: 7, y: 7, visits: 1500 }), 'H8 · 1,500 次访问');
   assert.equal(candidateText({ x: 7, y: 7, q: 0.25 }), 'H8 · Q 0.250');
+  assert.equal(candidateSummaryText({ x: 7, y: 7, visits: 1500, q: 0.25, score: 1.5 }), 'H8 · 1,500 次访问');
+  assert.deepEqual(
+    searchStatItems(stats, { depthSemantics: 'upper_bound', detail: false }).map((i) => i.key),
+    ['elapsed', 'simulations', 'depth', 'nps'],
+  );
 });
 
 test('game info only names the model/evaluator actually configured for this game', () => {
