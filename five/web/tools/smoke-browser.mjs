@@ -473,6 +473,31 @@ function writeShot(cdp, outDir, name) {
   });
 }
 
+async function setViewport(cdp, width, height) {
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  await sleep(180);
+}
+
+async function compactLayoutCheck(cdp, themeId, outDir, restoreWidth, restoreHeight) {
+  await setViewport(cdp, 1100, 760);
+  const layout = await evaluate(cdp, `(() => {
+    const cards = [...document.querySelectorAll('.sidebar .card:not([hidden])')].map((c) => { const r = c.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; });
+    let overlaps = 0;
+    for (let i = 0; i < cards.length; i += 1) for (let j = i + 1; j < cards.length; j += 1) {
+      const a = cards[i], b = cards[j];
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlaps += 1;
+    }
+    const canvas = document.querySelector('[data-testid="board"]')?.getBoundingClientRect();
+    return { overflow: document.documentElement.scrollWidth > window.innerWidth + 1, overlaps, canvasWidth: Math.round(canvas?.width ?? 0) };
+  })()`);
+  assert(layout.overflow === false, `${themeId}: no horizontal overflow at 1100x760 (${JSON.stringify(layout)})`);
+  assert(layout.overlaps === 0, `${themeId}: no sidebar card overlap at 1100x760 (${JSON.stringify(layout)})`);
+  assert(layout.canvasWidth >= 400, `${themeId}: board remains usable at 1100x760 (${layout.canvasWidth}px)`);
+  const file = await writeShot(cdp, outDir, `p3a-compact-${themeId}-1100x760.png`);
+  await setViewport(cdp, restoreWidth, restoreHeight);
+  return file;
+}
+
 function killOwnSidecars() {
   if (process.platform !== 'win32') return [];
   const script = `$own = Get-CimInstance Win32_Process -Filter "Name='five_server.exe'" | Where-Object { $_.ParentProcessId -eq ${process.pid} }; $ids = @(); foreach ($p in $own) { $ids += $p.ProcessId; Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }; $ids -join ','`;
@@ -626,7 +651,7 @@ async function main() {
     s = await waitFor(cdp, 'settings validation error', (x) => x.settingsOpen && x.settingsMessageVisible && x.settingsMessageText.includes('超出'));
     assert(s.settingsOpen && s.settingsSide === 'black', 'invalid override keeps settings open without changing the game');
     assert(s.moves === '0' && s.appSession === s.appSession, 'invalid settings do not start a new game');
-    await setInput(cdp, 'setting-time', '');
+    await setInput(cdp, 'setting-time', '4000');
     await setSelect(cdp, 'setting-difficulty', 'hard');
     const beforeHardSession = s.appSession;
     await clickTestId(cdp, 'settings-apply');
@@ -699,6 +724,11 @@ async function main() {
 
     // ---------- 6. hint: result is advisory, apply supersedes then cancel/undo ----------
     await clickTestId(cdp, 'hint-button');
+    s = await waitFor(cdp, 'hint searching', (x) => x.hintHidden === false && x.hintCancelHidden === false && x.hintTitle.includes('正在计算提示'), 3000);
+    await clickTestId(cdp, 'hint-cancel-button');
+    s = await waitFor(cdp, 'hint cancelled', (x) => x.hintHidden === true && x.phase === 'human_turn' && x.moves === '0', 6000);
+    assert(s.occupied.black === 0 && s.occupied.white === 0, 'cancelled hint leaves board unchanged');
+    await clickTestId(cdp, 'hint-button');
     s = await waitFor(cdp, 'hint result', (x) => x.hintHidden === false && /^建议 /.test(x.hintTitle) && x.hintApplyHidden === false, 15000);
     assert(s.moves === '0' && s.phase === 'human_turn', 'hint does not place a stone or change turn');
     assert(s.hintStats.includes('模拟') && s.hintCandidates.includes('次访问'), `hint shows real search fields (${s.hintStats})`);
@@ -733,16 +763,18 @@ async function main() {
     assert(s.newGameText === '再来一局' && s.undoDisabled === false, 'game over exposes rematch/undo');
     const shotWinA = await writeShot(cdp, args.outDir, 'p3a-gameover-a-ink.png');
     const gameOverVersion = s.stateVersion;
-    for (const id of ['b-studio', 'c-instrument']) {
-      await switchTheme(cdp, id);
-      s = await snapshot(cdp);
-      assert(s.phase === 'game_over' && s.moves === '9' && s.stateVersion === gameOverVersion && s.theme === id, `game over stays intact under ${id}`);
-    }
-    const shotWinC = await writeShot(cdp, args.outDir, 'p3a-gameover-c-instrument.png');
+    const compactShots = [];
+    compactShots.push(await compactLayoutCheck(cdp, 'a-ink', args.outDir, args.width, args.height));
     await switchTheme(cdp, 'b-studio');
     s = await snapshot(cdp);
-    assert(s.phase === 'game_over' && s.moves === '9' && s.stateVersion === gameOverVersion, 'game over stays intact after switching back to B');
+    assert(s.phase === 'game_over' && s.moves === '9' && s.stateVersion === gameOverVersion && s.theme === 'b-studio', 'game over stays intact under B');
     const shotWinB = await writeShot(cdp, args.outDir, 'p3a-gameover-b-studio.png');
+    compactShots.push(await compactLayoutCheck(cdp, 'b-studio', args.outDir, args.width, args.height));
+    await switchTheme(cdp, 'c-instrument');
+    s = await snapshot(cdp);
+    assert(s.phase === 'game_over' && s.moves === '9' && s.stateVersion === gameOverVersion && s.theme === 'c-instrument', 'game over stays intact under C');
+    const shotWinC = await writeShot(cdp, args.outDir, 'p3a-gameover-c-instrument.png');
+    compactShots.push(await compactLayoutCheck(cdp, 'c-instrument', args.outDir, args.width, args.height));
     await switchTheme(cdp, 'a-ink');
 
     // review game over (winning cells reflected on replay board at final step)
@@ -774,6 +806,17 @@ async function main() {
     await clickTestId(cdp, 'review-close');
     await waitFor(cdp, 'review closed after previous', (x) => !x.reviewOpen);
     reviewPreviousSucceeded = true;
+
+    // ---------- 7b. AI-first game (human plays white): hello settings drive auto request_ai ----------
+    await openSettings(cdp);
+    await setSelect(cdp, 'setting-difficulty', 'easy');
+    await setSelect(cdp, 'setting-side', 'white');
+    const beforeWhiteSession = (await snapshot(cdp)).appSession;
+    await clickTestId(cdp, 'settings-apply');
+    s = await waitFor(cdp, 'AI-first human-white game', (x) => !x.settingsOpen && x.phase === 'human_turn' && x.moves === '1'
+      && x.occupied.black === 1 && x.occupied.white === 0
+      && x.players.includes('黑 AI（入门）') && x.players.includes('白 人类') && x.appSession !== beforeWhiteSession, 15000);
+    assert(s.undoDisabled === true, 'AI-first game has no human move to undo yet');
 
     // ---------- 8. disconnect (kill sidecar) -> lock/lost-game notice -> reconnect ----------
     const normalConsoleErrors = consoleErrors.length;
@@ -828,7 +871,7 @@ async function main() {
     assert(!s.storageDump.includes(gateway.token) && !s.bodyText.includes(gateway.token) && !s.url.includes(gateway.token), 'token absent from storage/UI/URL at end');
     assert(!logs.join('\n').includes(gateway.token), 'gateway logs contain no bootstrap token');
     assert(!logs.join('\n').includes('five-token='), 'gateway logs contain no bootstrap URL');
-    const shots = [shotTurnA, shotSettingsA, shotSettingsB, shotTurnB, shotTurnC, shotThinkingB, shotReviewB, shotHintB, shotWinA, shotWinB, shotWinC, shotReviewWin, errorShot];
+    const shots = [shotTurnA, shotSettingsA, shotSettingsB, shotTurnB, shotTurnC, shotThinkingB, shotReviewB, shotHintB, shotWinA, shotWinB, shotWinC, shotReviewWin, ...compactShots, errorShot];
     if (shotDisconnected) shots.push(shotDisconnected);
     console.log(`SMOKE chrome=${chromePath}`);
     console.log(`SMOKE gateway=${gateway.origin}/ (bound=${gateway.host}, ephemeral port)`);
