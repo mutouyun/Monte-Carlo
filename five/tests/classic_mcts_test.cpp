@@ -4,9 +4,11 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cmath>
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <string>
@@ -812,6 +814,97 @@ void test_service_selects_registered_mock_engine_and_model() {
     }
 }
 
+class ThreadSafeProgressSink final : public search::IProgressSink {
+public:
+    void on_progress(const search::SearchProgress& progress) override {
+        std::lock_guard<std::mutex> lock(mutex_);
+        events_.push_back(progress);
+    }
+    std::vector<search::SearchProgress> snapshot() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return events_;
+    }
+    std::size_t count() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return events_.size();
+    }
+
+private:
+    mutable std::mutex mutex_;
+    std::vector<search::SearchProgress> events_;
+};
+
+// P3a M1: multi-threaded search must emit periodic aggregated progress (not
+// just one final snapshot), with monotonic/self-consistent statistics and no
+// callbacks after search() returns. threads=1 keeps its existing path.
+void test_multithread_progress() {
+    auto rules = make_ruleset();
+    const core::Position root = rules->initial_position();
+    for (const std::uint32_t threads : {1u, 2u, 4u}) {
+        search::SearchConfig config;
+        config.schema_version = 1;
+        config.engine_id = "classic-mcts";
+        config.seed = 12345;
+        config.time_limit_ms = 500;
+        config.max_simulations = 5000000;
+        config.max_depth = 64;
+        config.threads = threads;
+        config.max_candidates = 3;
+        ThreadSafeProgressSink sink;
+        const search::SearchResult result = run_ok(*rules, root, config, nullptr, &sink);
+        const std::vector<search::SearchProgress> events = sink.snapshot();
+        std::printf("[M1] requested_threads=%u events=%zu threads_effective=%u simulations=%llu\n", threads,
+                    events.size(), result.stats.threads_effective,
+                    static_cast<unsigned long long>(result.stats.simulations));
+        FIVE_CHECK(events.size() > 1);
+        FIVE_CHECK(result.stats.threads_effective >= 1 && result.stats.threads_effective <= threads);
+        std::uint64_t prev_sims = 0;
+        std::uint64_t prev_nodes = 0;
+        std::uint32_t prev_depth = 0;
+        std::uint64_t prev_elapsed = 0;
+        for (const search::SearchProgress& event : events) {
+            FIVE_CHECK(event.engine_id == "classic-mcts");
+            FIVE_CHECK(event.stats.elapsed_ms >= prev_elapsed);
+            FIVE_CHECK(event.stats.simulations >= prev_sims);
+            FIVE_CHECK(event.stats.nodes >= prev_nodes);
+            FIVE_CHECK(event.stats.nodes >= 1 && event.stats.nodes <= event.stats.simulations + 1);
+            FIVE_CHECK(event.stats.depth >= prev_depth && event.stats.depth <= 64);
+            FIVE_CHECK(event.stats.threads_effective == result.stats.threads_effective);
+            FIVE_CHECK(event.stats.seed_used == result.stats.seed_used);
+            FIVE_CHECK(!event.stats.evaluations.has_value());
+            FIVE_CHECK(!event.candidates.empty() && event.candidates.size() <= 3);
+            std::uint64_t candidate_visits = 0;
+            for (std::size_t i = 0; i < event.candidates.size(); ++i) {
+                const search::MoveStat& candidate = event.candidates[i];
+                FIVE_CHECK(candidate.visits > 0 && candidate.visits <= event.stats.simulations);
+                FIVE_CHECK(candidate.move.valid() && candidate.move.index < 225);
+                if (i > 0) {
+                    const search::MoveStat& prev = event.candidates[i - 1];
+                    FIVE_CHECK(prev.visits > candidate.visits ||
+                               (prev.visits == candidate.visits && prev.move.index < candidate.move.index));
+                }
+                candidate_visits += candidate.visits;
+            }
+            FIVE_CHECK(candidate_visits <= event.stats.simulations);
+            FIVE_CHECK(event.best_move.has_value() && event.best_move->index == event.candidates[0].move.index);
+            if (event.stats.elapsed_ms > 0) {
+                const double expected_nps = static_cast<double>(event.stats.simulations) * 1000.0 /
+                                            static_cast<double>(event.stats.elapsed_ms);
+                FIVE_CHECK(std::fabs(event.stats.nps - expected_nps) <= 1e-6 * std::max(1.0, expected_nps));
+            }
+            prev_sims = event.stats.simulations;
+            prev_nodes = event.stats.nodes;
+            prev_depth = event.stats.depth;
+            prev_elapsed = event.stats.elapsed_ms;
+        }
+        FIVE_CHECK(prev_sims <= result.stats.simulations);
+        // No late callbacks after search() has returned (workers are joined).
+        const std::size_t count_after_return = sink.count();
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        FIVE_CHECK(sink.count() == count_after_return);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -823,6 +916,7 @@ int main() {
         test_ai_tactical_suite();
         test_resolution_and_registries();
         test_service_selects_registered_mock_engine_and_model();
+        test_multithread_progress();
     } catch (const std::exception& e) {
         std::fprintf(stderr, "FATAL: %s\n", e.what());
         return 2;
