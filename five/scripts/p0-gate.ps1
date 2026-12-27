@@ -22,7 +22,7 @@ New-Item -ItemType Directory -Path $results -Force | Out-Null
 $binDir = Join-Path $repoRoot 'out/p0/bin'
 
 $buildLog = Join-Path $results 'build-and-ctest.txt'
-& (Join-Path $PSScriptRoot 'build-core.ps1') -Test *>&1 | Tee-Object -FilePath $buildLog
+& (Join-Path $PSScriptRoot 'build.ps1') -Test *>&1 | Tee-Object -FilePath $buildLog
 if ($LASTEXITCODE -ne 0) { throw "build/ctest failed with exit code $LASTEXITCODE" }
 
 $code = 0

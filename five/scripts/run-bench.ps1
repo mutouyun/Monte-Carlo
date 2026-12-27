@@ -22,7 +22,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $repoRoot (Join-Path $BuildDir 'bin/five_bench.exe')
 if (-not (Test-Path $exe)) {
-    throw "five_bench.exe not found at $exe. Run scripts/build-core.ps1 first."
+    throw "five_bench.exe not found at $exe. Run scripts/build.ps1 first."
 }
 
 function Resolve-OutputPath([string]$path) {

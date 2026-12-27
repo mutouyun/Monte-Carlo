@@ -9,7 +9,7 @@
     {
       "name": "p0-release",
       "displayName": "P0 core + headless tools (Ninja, Release)",
-      "description": "Legacy five library + P0 headless driver, benchmark and contrast tests. On Windows run scripts/build-core.ps1 so that MSVC is on PATH.",
+      "description": "Legacy five library + P0 headless driver, benchmark and contrast tests. On Windows run scripts/build.ps1 so that MSVC is on PATH.",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/out/p0",
       "cacheVariables": {

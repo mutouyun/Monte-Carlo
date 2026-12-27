@@ -43,13 +43,13 @@
 cd D:\Develop\github\Monte-Carlo\five
 
 # 只构建（配置 out/p0 + Ninja Release）
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-core.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1
 
 # 构建并运行 CTest（headless smoke + 旧行为对照）
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-core.ps1 -Test
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Test
 ```
 
-`scripts/build-core.ps1` 的行为：用 `vswhere` 找 VS Build Tools → `Launch-VsDevShell.ps1` 导入 x64 MSVC 环境（失败则用 `vcvars64.bat` 捕获环境作为 fallback）→ `cmake --preset p0-release` → `cmake --build --preset p0-release` →（`-Test`）`ctest --test-dir out/p0 --output-on-failure`。
+`scripts/build.ps1` 的行为：用 `vswhere` 找 VS Build Tools → `Launch-VsDevShell.ps1` 导入 x64 MSVC 环境（失败则用 `vcvars64.bat` 捕获环境作为 fallback）→ `cmake --preset p0-release` → `cmake --build --preset p0-release` →（`-Test`）`ctest --test-dir out/p0 --output-on-failure`。（脚本命名为 `build.ps1` 而非 `build-core.ps1`：父仓库 QtCreator `.gitignore` 第 30 行忽略 `*build-*`。）
 
 可选预设：`p0-release`（`out/p0`）、`p0-debug`（`out/p0-debug`，`-Preset p0-debug`）。也可手工在 VS 开发者环境里 `cmake --preset p0-release && cmake --build --preset p0-release && ctest --preset p0-release`。
 
@@ -251,7 +251,7 @@ out\p0\bin\five_old_behavior_test.exe --slow     # 43 checks，~37s（含 31s �
 | `CMakeLists.txt`（根，新增） | P0 构建入口：`five` 共享库 + P0 工具 + CTest |
 | `CMakePresets.json`（新增） | `p0-release` / `p0-debug` 配置、构建、测试预设 |
 | `.gitignore`（新增） | 忽略 `/out/`、`/build/bin/`、`CMakeUserPresets.json` |
-| `scripts/build-core.ps1` | 一键构建（自动定位 VS 工具链）+ 可选 `-Test` |
+| `scripts/build.ps1` | 一键构建（自动定位 VS 工具链）+ 可选 `-Test` |
 | `scripts/run-bench.ps1` | 基准运行封装（JSON/CSV 输出到指定路径） |
 | `scripts/run-bench-isolated.ps1` | 每个预算独立进程的隔离内存/线程基准 |
 | `scripts/p0-gate.ps1` | 一键门禁：构建 + ctest + 冒烟 + 对照测试 + 基准（`-Include31s`、`-IncludeIsolated`） |
@@ -280,7 +280,7 @@ git branch --show-current      # chore/p0-baseline
 git tag -n                    # p0-baseline-35afccd
 
 # 1) 一键：配置 + 构建 + CTest（headless smoke 4s + old behavior 6s）
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-core.ps1 -Test
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Test
 
 # 2) 单独的 headless 冒烟与旧行为（--slow 含 31s 场景）
 out\p0\bin\five_headless.exe smoke --timeout 0 --moves 2

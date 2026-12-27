@@ -21,7 +21,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $repoRoot (Join-Path $BuildDir 'bin/five_bench.exe')
 if (-not (Test-Path $exe)) {
-    throw "five_bench.exe not found at $exe. Run scripts/build-core.ps1 first."
+    throw "five_bench.exe not found at $exe. Run scripts/build.ps1 first."
 }
 $results = if ([System.IO.Path]::IsPathRooted($ResultsDir)) { $ResultsDir } else { Join-Path $repoRoot $ResultsDir }
 New-Item -ItemType Directory -Path $results -Force | Out-Null
