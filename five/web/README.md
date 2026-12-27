@@ -70,7 +70,7 @@ npm run local
 | `npm run sync:themes` / `check:themes` | 从 `five/docs/design/themes` 复制三套 Theme JSON/schema 到 `src/theme/themes/`，生成 `themes.generated.ts`、`theme-css.generated.ts`、`public/theme-boot.js`；`check` 只校验（若未跟踪的 `docs/design` 源不存在，`check:themes` 会以已提交副本做内部一致性校验，便于干净克隆/CI；`sync` 仍需设计源） |
 | `npm test` | Node 内置测试：协议/fixtures + 主题 + 网关安全/生命周期（15 项） |
 | `npm run test:gateway` | 网关 HTTP/WS 安全、Origin/token/cookie、真实 `five_server` hello/new_game、崩溃/回收 |
-| `npm run smoke` | `presmoke` 构建后，用已有 Chrome headless + CDP 跑通完整浏览器链路、切换 A/B/C、重载 cookie 重连并截图（`--out-dir` 可选） |
+| `npm run smoke` | `presmoke` 构建后，用已有 Chrome headless + CDP 跑通完整浏览器链路、切换 A/B/C、重载 cookie 重连、检查错误态三皮肤按钮可读性/顶栏文案/品牌标记并截图（`--out-dir` 可选） |
 
 ## 本地网关（M0–M2）
 
@@ -118,11 +118,12 @@ npm run local
 
 ## 主题（UX Theme/Token Contract v1）
 
-- 三套主题 JSON、Schema 从 `five/docs/design/themes/` **复制**到 `src/theme/themes/`（`sync:themes`，保留来源路径/sha256/版本；`docs/design` 不被修改、不被 `git add`）。当前复制版本以 `src/theme/themes/manifest.json` 为准：**a-ink 1.0.1；b-studio / c-instrument 1.0.2**（2026-12-27 21:44 同步 UX 最新 token），contract `five.theme/v1`；系统字体、无外部纹理；默认 `a-ink`。
+- 三套主题 JSON、Schema 从 `five/docs/design/themes/` **复制**到 `src/theme/themes/`（`sync:themes`，保留来源路径/sha256/版本；`docs/design` 不被修改、不被 `git add`）。当前复制版本以 `src/theme/themes/manifest.json` 为准：**a-ink / b-studio / c-instrument 均为 1.1.0**（含 2026-12-27 F4 新增的可选 `components.brandMark.glyph`），contract `five.theme/v1`；系统字体、无外部纹理；默认 `a-ink`。
 - `ThemeRegistry` 用 Theme v1 schema 在运行时校验三套主题；未知/无效 → 回退 `a-ink`；缺少默认主题直接抛错（构建/测试可发现）。
 - 运行时：
   - `public/theme-boot.js`（阻塞式外部脚本，CSP `script-src 'self'` 允许）在首帧前读取 `localStorage["five.theme_id"]`，设置 `data-theme`/`data-scheme`/`color-scheme` 并批量注入 `--five-*` CSS 变量，避免闪皮肤；无外部依赖、无 token 处理。
   - `ThemeController`：切换时替换 CSS 变量表、更新 `data-theme`/`data-scheme`/`color-scheme`，通过 `CanvasThemeAdapter` 生成 `CanvasTheme` 并触发 Canvas 重绘；不刷新页面、不发协议、不改变对局/会话/`state_version`；浏览器标题固定为 `five · 五子棋`，不随皮肤变化；`localStorage["five.theme_id"]` 写入失败仅本次会话生效；未知 id 被忽略（UI 不会触发）。设置入口在侧栏"皮肤"（A/B/C 单选，角色 radio，`aria-checked`）；评审原型底部快捷切换不属于产品 UI。
+  - 品牌标记是唯一允许随皮肤变化的文案：读取 `tokens.components.brandMark.glyph`（A=`五`、B/C=`5`），缺失、空或不符合 1–4 个非空白字符时回退 `五`（`src/theme/brand-mark.ts`）；其他状态/提示/标题/错误文案不随皮肤变化。
   - `theme-css.generated.ts` / `theme-boot.js`：由同一份主题 JSON 生成的 `--five-*` 变量表（命名遵循契约 §4.12：`--five-color-*`、`--five-font-*`、`--five-space-*`、`--five-radius-*`、`--five-shadow-*`、`--five-motion-*`、`--five-focus-*`、`--five-bg-*`、`--five-board-*`、`--five-comp-*`）；当前每套约 276–277 个变量。
   - `src/styles/app.css` 不写死颜色值，只消费 `--five-*`。
 - Canvas 2D（M0–M2 棋盘壳）：`computeGeometry(canvasSize, state.geometry.size, theme.board.margin)` 参数化棋盘路数/边距/星位/坐标；`BoardRenderer` 只读 `CanvasTheme`（木/桦/石板渐变、程序化纹理、网格/星位/坐标、黑白子渐变、A/B `stroke`/阴影、C `edgeLight` 轮廓、末手标记）；不写死 15×5；不读取协议/规则。当前为**空棋盘/壳**级绘制（尚无候选/提示/胜线/禁手/键盘光标/落子动画；M3 补齐）。
@@ -145,8 +146,8 @@ npm run smoke
 - `check:protocol` → `PROTOCOL_CHECK PASS revision=1.0.1 sha256=805bc128…fca634 defs=76 interfaces=74 typeAliases=3 envelopeVariants=31`
 - `check:themes` → `THEME_CHECK PASS themes=a-ink,b-studio,c-instrument default=a-ink`
 - `typecheck` exit 0；`npm run build` exit 0（dist JS/CSS/theme-boot 生成）
-- `npm test` → **15 tests, 15 pass, 0 fail**：canonical fixtures 48 valid / 25 invalid rejected / 48 golden（消费端校验器）；协议客户端过滤、显式 AI/wait state、search_finished request_id、undo 响应 state、错误映射；主题 schema/默认/回退/持久化/CSS 变量/CanvasTheme/首帧脚本；网关静态安全、WS Origin/Host/token/cookie、单活动连接、真实 `five_server` hello/new_game、二进制帧拒绝、sidecar 崩溃与回收。
-- `npm run smoke` → `SMOKE PASS`（Chrome headless/CDP）：真实 `five_server` 经网关跑通 `hello → new_game → ready`；A/B/C 切换不改 session/state_version、Canvas 像素变化、`five.theme_id` 持久化；reload 依靠 HttpOnly session cookie 重连并保持 C 皮肤；consoleErrors=0；tokenLeaks=0；截图写入 `_team/reports/five-p3-web/screenshots/m0m2-{a-ink,b-studio,c-instrument}.png`。
+- `npm test` → **17 tests, 17 pass, 0 fail**：canonical fixtures 48 valid / 25 invalid rejected / 48 golden（消费端校验器）；协议客户端过滤、显式 AI/wait state、search_finished request_id、undo 响应 state、错误映射；主题 schema/默认/回退/持久化/CSS 变量/CanvasTheme/首帧脚本/固定 `document.title`/brand glyph 回退；网关静态安全、WS Origin/Host/token/cookie、单活动连接、真实 `five_server` hello/new_game、二进制帧拒绝、sidecar 崩溃与回收。
+- `npm run smoke` → `SMOKE PASS`（Chrome headless/CDP）：真实 `five_server` 经网关跑通 `hello → new_game → ready`；A/B/C 切换不改 session/state_version、Canvas 像素变化、`five.theme_id` 持久化、`document.title` 固定、brand glyph A=五/B=5/C=5；reload 依靠 HttpOnly session cookie 重连并保持 C 皮肤；无 token/无 cookie 的错误态下三套皮肤顶栏均显示“未连接”，重新加载按钮 hover/active/focus 文本对比度 ≥4.5:1（C=9.08、B=4.87、A=5.74）；正常流程 consoleErrors=0；tokenLeaks=0；截图写入 `_team/reports/five-p3-web/screenshots/m0m2-{a-ink,b-studio,c-instrument}.png`。
 - 未运行 Playwright；未装 Playwright 浏览器；未修改规则/协议/旧 UI；未改 `docs/design` 原文件；未提交 `docs/design` 或 `docs/architecture`。
 
 ### QA 独立手动核对建议
@@ -162,5 +163,5 @@ npm run smoke
 - **M0–M2 仅底座**：还不能点击落子、AI 自动应手、取消/超时/错误 UI、悔棋/提示/复盘；这些与完整三皮肤状态渲染（候选/提示/胜线/禁手/落子动画/可访问性镜像）在 M3/M4 实现，本阶段不声称可完整对弈。
 - `npm run local` 的自动打开浏览器路径依赖系统 `cmd start`（Windows）；无头 smoke 用进程内网关 + CDP（已验证页面/网关/真实 sidecar）；若默认浏览器未弹出，请检查终端输出并用系统浏览器重新打开启动器 URL 需要重新启动 `npm run local`（token 不打印、不持久化，不能手动拼 URL）。
 - 本机 Chrome 验证通过；Edge/WebView2/其他浏览器尚未测（P3a 浏览器验收以 Chrome 为主）；C 暗盘黑子 `edgeLight` 的实机像素对比、A/B 白子描边、焦点环/缩放/读屏在 M3/P3b 进一步验证（本阶段未渲染任何棋子，token 层校验已通过）。
-- 主题文件复制于 `five/web/src/theme/themes/`，当前对应 UX 源为 a-ink 1.0.1、b-studio/c-instrument 1.0.2（以 manifest 为准）；若 UX 后续更新 `docs/design/themes/`，需运行 `npm run sync:themes` 并复跑 `check:themes`/测试/smoke。`docs/design` 未被 git add。
+- 主题文件复制于 `five/web/src/theme/themes/`，当前对应 UX 源三套均为 1.1.0（以 manifest 为准）；若 UX 后续更新 `docs/design/themes/`，需运行 `npm run sync:themes` 并复跑 `check:themes`/测试/smoke。`docs/design` 未被 git add。
 - 网关仅本机回环 HTTP/WS（无 TLS），不能暴露到公网/共享网络；没有多用户/远程/账号；没有安装包/托盘（Tauri/Electron 在 P3b，另批）。

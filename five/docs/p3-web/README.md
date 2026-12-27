@@ -27,7 +27,8 @@ five/web/
 - **安全**：Host 头精确匹配 `127.0.0.1:<port>`；WS 要求 `Origin == http://127.0.0.1:<port>`、路径严格 `/ws`；每次启动 `crypto.randomBytes(32).base64url` 生成 token，常量时间比较；浏览器从初始 fragment 读取 token 后立即清除地址栏 fragment；token 不打印、不入日志/存储/UI。首次握手成功下发不透明的 **HttpOnly session cookie**（值不是 token），用于页面刷新后重连；无 token/无效 cookie 的握手 403。CSP 为 `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws://127.0.0.1:<port>; ...`，无任何 CORS 允许头；静态路径拒绝穿越并 realpath 复核；每帧/行 ≤4 MiB，拒绝二进制/CR/LF 注入。
 - **一个 WS 对应一个 sidecar**：已有活动 WS 时新握手 409；WS 关闭 → stdin EOF → 最多等 6s 排空 → 强制结束；sidecar 崩溃/退出 → 关闭 WS 并记录退出码；网关退出/信号 → 关闭全部连接与子进程；不留下孤儿 `five_server`。
 - **协议**：`five/protocol/schema/v1/protocol.schema.json`（revision 1.0.1，sha256 `805bc128…fca634`）是唯一真源；`sync-protocol` 生成 TS 类型与内嵌运行时 schema（74 interface + 3 type alias + 31 顶层 anyOf 变体）；`GameClient` 按 session/state_version/request_id 过滤，`state` 为唯一权威；不复制规则/不乐观落子/不做 AI 推导。M0–M2 仅发 `hello`、`new_game`（`hello.default_game`），之后只消费 state/事件；落子/AI/undo/hint 交互留给 M3/M4。
-- **主题**：从 `five/docs/design/themes/` 复制三套 Theme v1 JSON（当前 a-ink 1.0.1、b-studio/c-instrument 1.0.2，以 `src/theme/themes/manifest.json` 记录版本与 sha256；2026-12-27 21:44 同步 UX 最新 token）；ThemeRegistry 运行时用 Theme Schema 校验，默认/未知回退 `a-ink`；`localStorage["five.theme_id"]` 持久化，`public/theme-boot.js` 在首帧前应用；`--five-*` CSS 变量表与 CanvasTheme 来自同一份 token；切换即时生效，不刷新、不发协议、不改 `state_version`。`docs/design` 原文件不改、不 `git add`。
+- **主题**：从 `five/docs/design/themes/` 复制三套 Theme v1 JSON（当前三套均为 1.1.0，以 `src/theme/themes/manifest.json` 记录版本与 sha256；含可选 `components.brandMark.glyph`）；ThemeRegistry 运行时用 Theme Schema 校验，默认/未知回退 `a-ink`；`localStorage["five.theme_id"]` 持久化，`public/theme-boot.js` 在首帧前应用；`--five-*` CSS 变量表与 CanvasTheme 来自同一份 token；切换即时生效，不刷新、不发协议、不改 `state_version`。`docs/design` 原文件不改、不 `git add`。
+- **M0–M2 返修（F1–F4）**：错误态重新加载按钮 hover/active/focus 使用不透明 `surface.raised` + `accent.primary`（三套 ≥4.5:1）；浏览器标题固定 `five · 五子棋` 不随皮肤变化；错误/断线时顶栏 `server-info` 同步为“未连接”；品牌标记读取主题 `components.brandMark.glyph`（A=`五`、B/C=`5`，缺失/非法回退 `五`）。仅品牌标记允许随皮肤变化，DOM 结构/交互/协议/状态保持不变。
 - **无硬编码颜色**：`src/styles/app.css` 全部使用 `--five-*`；Canvas 渲染器只读 `CanvasTheme`。三套主题均有 `tokens.board` Canvas 参数（A 木纹、B 桦木、C 石板；C 黑子 `edgeLight` 已接入绘制）。
 
 ## 3. 验证入口（QA/发布）
@@ -43,7 +44,7 @@ npm run build
 npm run smoke
 ```
 
-- `npm test`：15 项 Node 测试（canonical fixtures 48/25/48 校验、协议客户端过滤/搜索/undo/错误、主题 schema/持久化/CSS 变量/Canvas/首帧脚本、网关静态安全/WS 鉴权/真实 `five_server` hello+new_game/帧拒绝/sidecar 崩溃回收/每次启动 token 不同）。
+- `npm test`：17 项 Node 测试（canonical fixtures 48/25/48 校验、协议客户端过滤/搜索/undo/错误、主题 schema/持久化/CSS 变量/Canvas/首帧脚本/固定标题/brand glyph 回退、网关静态安全/WS 鉴权/真实 `five_server` hello+new_game/帧拒绝/sidecar 崩溃回收/每次启动 token 不同）。
 - `npm run smoke`：构建后用本机 Chrome headless（CDP，零 Playwright）启动真实网关+真实 `five_server`，验证 `hello → new_game → ready`、A/B/C 即时切换、`five.theme_id` 持久化、Canvas 切换重绘、HttpOnly cookie 重载重连、无 console 错误、无 token 泄漏；截图在 `_team/reports/five-p3-web/screenshots/`。
 - 独立手动步骤见 `five/web/README.md` 的"测试与 QA 入口"；`npm run local` 自动打开浏览器（如需固定端口：`npm run local -- --port 8123`；sidecar 路径：`FIVE_SERVER_BIN` 或 `--server`）。`--no-open` 不打印 token，仅供自动化/调试。
 
