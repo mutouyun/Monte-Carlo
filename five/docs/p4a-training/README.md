@@ -63,7 +63,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Preset p4
 
 ## 5. A1 smoke 实测（2026-12-27）
 
-- `train-a1-smoke-20261227`（2 局、32 sims、78 个位置、seed 20261227、created_at 2026-12-27T00:00:00Z）：重复两次 `games.jsonl`/`samples.jsonl`/`manifest.json` **逐字节一致**（sha256 前缀 `c4493cebb4af775d…` / `8d7c69ceafa5fdc9…` / `6da3293e21a0bea5…`）；AI validator `VALIDATE-DATASET: PASS {"games":2,"samples":78,"shards":2,"errors":0,"warnings":0}`。
+- `train-a1-smoke-20261227`（2 局、32 sims、78 个位置、seed 20261227、created_at 2026-12-27T00:00:00Z，`producer.git_commit=94bfc16`、`git_dirty=false`）：重复两次 `games.jsonl`/`samples.jsonl`/`manifest.json` **逐字节一致**（sha256 前缀 `c4493cebb4af775d…` / `8d7c69ceafa5fdc9…` / `715d9f2a93495be8…`）；AI validator `VALIDATE-DATASET: PASS {"games":2,"samples":78,"shards":2,"errors":0,"warnings":0}`。
 - `train-a1-canonical-200sims`（1 局、200 sims、40 手、黑 0/白 1 胜）：首步 `root_visits` 200 项、sum=200=simulations，每步 `root_visits` 非空（1..200 项），`root_value` 合法，`trace_scope="full_root"`；`final_hash=01773bfbe4f11bc8`，`seed=6871908771813880000`；AI validator 同为 `PASS`（0/0）；`games.jsonl` sha256 `b76fcfceee6023e9…`（116,770 B），`samples.jsonl` sha256 `b04190dd438ca46c…`（227,715 B）。
 - 产物不进入 five 主仓，位于 `_team/artifacts/five/`（带 `SHA256SUMS.txt`/provenance README）；实现提交在本地分支 `feat/p4a-training`。
 
