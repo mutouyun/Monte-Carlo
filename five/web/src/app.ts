@@ -104,10 +104,12 @@ const engineInfo = getEl<HTMLElement>('engine-info');
 const modelInfo = getEl<HTMLElement>('model-info');
 const sessionInfo = getEl<HTMLElement>('session-info');
 const newGameButton = getEl<HTMLButtonElement>('new-game-button');
+const actionsCard = getEl<HTMLElement>('actions-card');
 const undoButton = getEl<HTMLButtonElement>('undo-button');
 const hintButton = getEl<HTMLButtonElement>('hint-button');
 const lastAiNote = getEl<HTMLElement>('last-ai');
 const forbiddenInfo = getEl<HTMLElement>('forbidden-info');
+const detailsCard = getEl<HTMLElement>('details-card');
 const hintUnavailable = getEl<HTMLElement>('hint-unavailable');
 const noticeCard = getEl<HTMLElement>('notice');
 const noticeText = getEl<HTMLElement>('notice-text');
@@ -506,6 +508,7 @@ function applyControls(): void {
   const hasState = !!lastState;
   const ready = appPhase === 'ready' && hasState && !busyNewGame && !undoInFlight && !disconnected;
   openSettingsButton.disabled = !hello || appPhase === 'error' || disconnected;
+  actionsCard.hidden = appPhase !== 'ready';
   const reviewCapable = !!hello && supports('record');
   openReviewButton.hidden = !reviewCapable;
   const hintBusy = hintRequestPending || hintRequestId !== null || hintCancelPending;
@@ -552,7 +555,12 @@ function applyControls(): void {
   newGameButton.title = !ready ? '请等待当前操作完成' : '';
   if (noticeCard.hidden) noticeDetail.hidden = true;
   renderHintCard();
+  syncDetailsVisibility();
   updateBoardMirror();
+}
+
+function syncDetailsVisibility(): void {
+  detailsCard.hidden = !searchCard.hidden || !hintCard.hidden;
 }
 
 function refreshReadyStatus(): void {
@@ -654,7 +662,7 @@ function failureView(err: unknown): StatusView {
     title: info.title,
     sub: info.message,
     badge: '连接失败',
-    hint: info.detail || STORAGE_HINT,
+    hint: info.code === 'gateway_unavailable' ? STORAGE_HINT : (info.detail || STORAGE_HINT),
     showBoard: hasBoard,
     showPlaceholder: !hasBoard,
     showReload: true,
@@ -862,7 +870,10 @@ function updateSearchCardVisibility(): void {
 
 function renderSearchCard(): void {
   updateSearchCardVisibility();
-  if (searchCard.hidden || !lastState) return;
+  if (searchCard.hidden || !lastState) {
+    syncDetailsVisibility();
+    return;
+  }
   const state = lastState;
   const thinking = aiThinking;
   const showPaused = state.phase === 'ai_turn' && aiPaused;
@@ -900,6 +911,7 @@ function renderSearchCard(): void {
   resumeAiButton.hidden = !(state.phase === 'ai_turn' && aiPaused);
   resumeAiButton.disabled = aiRequestPending;
   resumeAiButton.textContent = aiPausedReason === 'error' ? '重试思考' : '让 AI 继续走';
+  syncDetailsVisibility();
 }
 
 function resetHint(): void {
@@ -916,7 +928,10 @@ function renderHintCard(): void {
     || hintResult !== null || hintError !== null || hintCancelPending;
   const visible = active && appPhase === 'ready' && !!lastState;
   hintCard.hidden = !visible;
-  if (!visible) return;
+  if (!visible) {
+    syncDetailsVisibility();
+    return;
+  }
   const state = lastState;
   const thinking = hintThinking;
   const result = hintResult;
@@ -935,6 +950,7 @@ function renderHintCard(): void {
     hintIgnoreButton.hidden = false;
     hintIgnoreButton.textContent = '忽略';
     hintCancelButton.hidden = true;
+    syncDetailsVisibility();
     return;
   }
   if (hintError) {
@@ -947,6 +963,7 @@ function renderHintCard(): void {
     hintIgnoreButton.hidden = false;
     hintIgnoreButton.textContent = '关闭';
     hintCancelButton.hidden = true;
+    syncDetailsVisibility();
     return;
   }
   hintTitle.textContent = hintCancelPending ? '正在取消提示…' : '正在计算提示…';
@@ -960,6 +977,7 @@ function renderHintCard(): void {
   hintCancelButton.hidden = false;
   hintCancelButton.disabled = hintCancelPending || !hintRequestId;
   hintCancelButton.textContent = hintCancelPending ? '正在取消…' : '取消提示';
+  syncDetailsVisibility();
 }
 
 async function submitMove(x: number, y: number): Promise<void> {
