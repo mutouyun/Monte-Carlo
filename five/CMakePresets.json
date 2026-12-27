@@ -1,0 +1,50 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "p0-release",
+      "displayName": "P0 core + headless tools (Ninja, Release)",
+      "description": "Legacy five library + P0 headless driver, benchmark and contrast tests. On Windows run scripts/build-core.ps1 so that MSVC is on PATH.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/p0",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "FIVE_BUILD_P0_TOOLS": "ON"
+      }
+    },
+    {
+      "name": "p0-debug",
+      "displayName": "P0 core + headless tools (Ninja, Debug)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/p0-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "FIVE_BUILD_P0_TOOLS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "p0-release",
+      "configurePreset": "p0-release"
+    },
+    {
+      "name": "p0-debug",
+      "configurePreset": "p0-debug"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "p0-release",
+      "configurePreset": "p0-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}
