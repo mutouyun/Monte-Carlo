@@ -2,8 +2,9 @@
 // Browser smoke for five P3a M0-M2 (zero npm test dependencies beyond approved `ws` + system Chrome).
 // Starts the local gateway in-process (real five_server --transport stdio), launches headless Chrome
 // over CDP, verifies hello/new_game -> ready shell + Canvas board, switches A/B/C themes without
-// changing session/state_version, reloads with the HttpOnly session cookie + persisted theme, and
-// writes screenshots. The bootstrap token is used only in memory and never printed/logged.
+// changing session/state_version, reloads with the HttpOnly session cookie + persisted theme, checks
+// secondary-button readability in the error view for all three skins, and writes screenshots. The
+// bootstrap token is used only in memory and never printed/logged.
 //
 // Usage: npm run build && npm run smoke [-- --out-dir <dir> --chrome <path>]
 
@@ -253,8 +254,86 @@ async function waitForReloadReady(cdp, timeoutMs = 25000) {
   throw new Error('timeout waiting for ready after reload');
 }
 
+async function waitForErrorState(cdp, timeoutMs = 15000) {
+  const start = Date.now();
+  let last = null;
+  while (Date.now() - start < timeoutMs) {
+    try {
+      last = await snapshot(cdp);
+      if (last.readyState === 'complete' && last.appState === 'error' && last.statusState === 'error') return last;
+    } catch { /* execution context may be gone during reload */ }
+    await sleep(100);
+  }
+  throw new Error(`timeout waiting for error state; last=${JSON.stringify(last)}`);
+}
+
+async function readReloadButton(cdp) {
+  return evaluate(cdp, `(() => {
+    const e = document.querySelector('[data-testid="reload-button"]');
+    if (!e) return null;
+    const c = getComputedStyle(e);
+    const b = e.getBoundingClientRect();
+    return {
+      text: (e.innerText || '').trim(), hidden: e.hidden, width: b.width, height: b.height,
+      color: c.color, backgroundColor: c.backgroundColor, borderColor: c.borderColor,
+      hovered: e.matches(':hover'), active: e.matches(':active'), focusVisible: e.matches(':focus-visible'),
+    };
+  })()`);
+}
+
+async function hoverReloadButton(cdp) {
+  const rect = await evaluate(cdp, `(() => {
+    const e = document.querySelector('[data-testid="reload-button"]');
+    if (!e) return null;
+    const b = e.getBoundingClientRect();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2, width: b.width, height: b.height };
+  })()`);
+  assert(rect && rect.width > 0 && rect.height > 0, 'reload button has a visible hit area');
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rect.x, y: rect.y });
+  await sleep(150);
+  return readReloadButton(cdp);
+}
+
+async function buttonWithForcedState(cdp, forcedPseudoClasses) {
+  const doc = await cdp.send('DOM.getDocument', { depth: 0 });
+  const found = await cdp.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '[data-testid="reload-button"]' });
+  assert(found.nodeId > 0, 'reload button DOM node found');
+  await cdp.send('CSS.forcePseudoState', { nodeId: found.nodeId, forcedPseudoClasses });
+  const style = await readReloadButton(cdp);
+  await cdp.send('CSS.forcePseudoState', { nodeId: found.nodeId, forcedPseudoClasses: [] });
+  return style;
+}
+
 function assert(condition, message) {
   if (!condition) throw new Error('ASSERT FAILED: ' + message);
+}
+
+function parseCssRgb(value) {
+  const match = String(value ?? '').match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/);
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
+}
+
+function contrastRatio(foreground, background) {
+  const luminance = (rgb) => {
+    const channels = rgb.map((v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const l1 = luminance(foreground);
+  const l2 = luminance(background);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+function assertButtonContrast(style, label) {
+  assert(style && style.width > 0 && style.height > 0, `${label}: reload button is visible`);
+  const fg = parseCssRgb(style.color);
+  const bg = parseCssRgb(style.backgroundColor);
+  assert(fg && bg, `${label}: computed button colours are rgb (color=${style.color}, background=${style.backgroundColor})`);
+  const ratio = contrastRatio(fg, bg);
+  assert(ratio >= 4.5, `${label}: text contrast >= 4.5:1 (got ${ratio.toFixed(2)}; ${style.color} on ${style.backgroundColor})`);
+  return ratio;
 }
 
 function readTheme(themeId) {
@@ -422,13 +501,48 @@ async function main() {
     assert(!logs.join('\n').includes(gateway.token), 'gateway logs contain no bootstrap token');
     assert(!logs.join('\n').includes('five-token='), 'gateway logs contain no bootstrap URL');
 
+    // ---- intentional authorization failure: no token and no session cookie -> error view ----
+    // This reproduces the error state whose secondary button used to lose its label on hover in B.
+    const normalConsoleErrors = consoleErrors.length;
+    await cdp.send('Network.enable');
+    await cdp.send('Network.clearBrowserCookies');
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    let errorLoaded = cdp.waitEvent('Page.loadEventFired', 20000);
+    await cdp.send('Page.navigate', { url: `${gateway.origin}/` });
+    await errorLoaded.catch(() => {});
+    await waitForErrorState(cdp);
+    const readability = [];
+    for (const themeId of ['c-instrument', 'b-studio', 'a-ink']) {
+      if (themeId !== 'c-instrument') {
+        await evaluate(cdp, `localStorage.setItem('five.theme_id', ${JSON.stringify(themeId)})`);
+        errorLoaded = cdp.waitEvent('Page.loadEventFired', 20000);
+        await cdp.send('Page.reload', { ignoreCache: true });
+        await errorLoaded.catch(() => {});
+      }
+      const errorState = await waitForErrorState(cdp);
+      assert(errorState.theme === themeId, `error-state theme is ${themeId} (got ${errorState.theme})`);
+      assert(errorState.statusTitle === '无法连接本机引擎', `error-state title (got ${JSON.stringify(errorState.statusTitle)})`);
+      const base = await readReloadButton(cdp);
+      assert(base && base.width > 0 && base.height > 0 && base.hidden === false, `${themeId}: reload button is visible in the error view`);
+      const hovered = await hoverReloadButton(cdp);
+      assert(hovered && hovered.hovered === true, `${themeId}: reload button hover state is active`);
+      const hoverRatio = assertButtonContrast(hovered, `${themeId} hover`);
+      const active = await buttonWithForcedState(cdp, ['active']);
+      const activeRatio = assertButtonContrast(active, `${themeId} active`);
+      const focus = await buttonWithForcedState(cdp, ['focus-visible']);
+      const focusRatio = assertButtonContrast(focus, `${themeId} focus-visible`);
+      readability.push({ themeId, hover: hoverRatio, active: activeRatio, focus: focusRatio });
+    }
+
     console.log(`SMOKE chrome=${chromePath}`);
     console.log(`SMOKE gateway=${gateway.origin}/ (bound=${gateway.host}, ephemeral port)`);
     console.log(`SMOKE initial theme=${initial.theme} status=${initial.statusState} title=${initial.statusTitle} session=${initial.appSession} stateVersion=${initial.appStateVersion} canvas=${initial.canvas.width}x${initial.canvas.height}`);
     console.log(`SMOKE theme b-studio accent=${b.accent} sidebar=${b.sidebarWidth} canvasHash=${b.canvas.hash} sessionUnchanged=true`);
     console.log(`SMOKE theme c-instrument accent=${c.accent} sidebar=${c.sidebarWidth} scheme=${c.scheme} canvasHash=${c.canvas.hash} sessionUnchanged=true`);
     console.log(`SMOKE reload theme=${reloaded.theme} status=${reloaded.statusState} cleanUrl=true cookieReconnect=true`);
-    console.log(`SMOKE consoleErrors=${consoleErrors.length} tokenLeaks=0`);
+    console.log(`SMOKE consoleErrors=${normalConsoleErrors} (normal flow) tokenLeaks=0`);
+    console.log(`SMOKE buttonReadability=${readability.map((r) => `${r.themeId}[hover=${r.hover.toFixed(2)},active=${r.active.toFixed(2)},focus=${r.focus.toFixed(2)}]`).join(' ')}`);
     console.log(`SMOKE screenshots=${[shotA, shotB, shotC].join(' | ')}`);
     console.log('SMOKE PASS');
   } catch (err) {

@@ -472,9 +472,16 @@ button {
   cursor: pointer;
 }
 
-.btn:hover {
+.btn:hover,
+.btn:active,
+.btn:focus-visible {
   border-color: var(--five-color-accent-border);
-  color: var(--five-comp-button-accent-color);
+  background: var(--five-color-surface-raised);
+  color: var(--five-color-accent-primary);
+}
+
+.btn:active {
+  border-color: var(--five-color-accent-primary);
 }
 
 .noscript-note {
