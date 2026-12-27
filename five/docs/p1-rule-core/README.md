@@ -109,7 +109,7 @@ out\p1\bin\five_core_cli.exe selfplay --games 1000 --seed 20261227 --json out\p1
   SELFPLAY PASS
 ```
 
-归档于 `results/`：`ctest.txt`（11/11）、`selfplay.txt/json`、`rules-bench.json/txt`。测试摘要（逐项输出会打印每条断言）：
+归档于 `results/`：`ctest.txt`（11/11）、`selfplay.txt/json`（另有 `selfplay-run2.json`）、`rules-bench.json/txt`（首轮）与 `rules-bench-run2.json/txt`（第二轮）、`golden-v1.json`。测试摘要（逐项输出会打印每条断言）：
 
 ```
 five_core_rules_test: PASS (69 checks, 0 failures)
@@ -133,6 +133,8 @@ five_search_contract_test: PASS (57 checks, 0 failures)
 | `position_hash_recompute` | `compute_position_hash()` 全量重算（Zobrist 64-bit） | 1,000,000 次 | 1151.8 ms | **868,223 次/s** | 727,803..869,593（0.163） |
 | `position_copy` | `Position` 值拷贝（含读取 hash） | 2,000,000 次 | 60.76 ms | **32.9M 次/s** | 30.1M..33.8M（0.113） |
 | `random_playout` | 随机合法着法整局（`Game`/`RuleSet`） | 300 局/次 | 1656.3 ms | **181.1 局/s**；20,123 plies/s | 174.6..183.8 局/s（0.051）；19,691..21,384 plies/s（0.084） |
+
+**同一代码的第二轮**（`scripts/p1-gate.ps1` 在 P1 HEAD `344d341` 上运行，机器较空闲；`results/rules-bench-run2.json/txt`，`dirty=false`，UTC `2026-12-27T10:06:19Z`）：legal_moves **443,773 次/s**（225.3ms/10 万次，离散度 0.109）；hash **3,071,864 次/s**（325.5ms/百万次，0.021）；copy **133.0M 次/s**（15.0ms/200 万次，0.400）；random_playout **224.4 局/s / 25,300 plies/s**（1337ms/300 局，离散度 0.399/0.084）。CLI 自对弈 1000 局（种子 20261227）结果与首轮完全一致（513/487/0，112015 plies，illegal=0）。
 
 说明：
 
