@@ -47,6 +47,7 @@ import {
   coordLabel,
   describeError,
   difficultyLabel,
+  effectiveModelLabels,
   fallbackReasonLabel,
   formatInt,
   formatMs,
@@ -102,6 +103,7 @@ const moveCount = getEl<HTMLElement>('move-count');
 const playersInfo = getEl<HTMLElement>('players-info');
 const engineInfo = getEl<HTMLElement>('engine-info');
 const modelInfo = getEl<HTMLElement>('model-info');
+const modelRow = getEl<HTMLElement>('model-row');
 const sessionInfo = getEl<HTMLElement>('session-info');
 const newGameButton = getEl<HTMLButtonElement>('new-game-button');
 const actionsCard = getEl<HTMLElement>('actions-card');
@@ -693,10 +695,9 @@ function renderDetails(state: StateSnapshot): void {
   const engineName = engineDisplay(engineId);
   const difficultyText = aiPlayer ? difficultyLabel(aiPlayer.difficulty ?? difficultyInfo?.difficulty_id, difficultyInfo) : '双人';
   engineInfo.textContent = `${engineName} · ${difficultyText}`;
-  const models = hello?.models ?? [];
-  modelInfo.textContent = models.length === 0
-    ? '—'
-    : models.map((m) => `${m.model_id}${m.available ? '（可用）' : `（不可用：${m.unavailable_reason ?? '原因未知'}）`}`).join(' · ');
+  const effectiveModels = effectiveModelLabels(state.players, hello?.models);
+  modelRow.hidden = effectiveModels.length === 0;
+  modelInfo.textContent = effectiveModels.join(' · ');
   sessionInfo.textContent = `${state.session} · v${state.state_version}`;
   const forbidden = state.forbidden_points ?? [];
   forbiddenInfo.hidden = forbidden.length === 0;

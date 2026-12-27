@@ -4,10 +4,35 @@ import type {
   Candidate,
   DifficultyInfo,
   GameResult,
+  ModelInfo,
   PlayerSpec,
   SearchStats,
   StateSnapshot,
 } from '../protocol/generated/protocol-v1.ts';
+
+/** Display only the model/evaluator that this game's search config actually names. */
+export function effectiveModelLabels(
+  players: { black?: PlayerSpec; white?: PlayerSpec } | null | undefined,
+  models: ReadonlyArray<ModelInfo> | null | undefined,
+): string[] {
+  const ids = new Set<string>();
+  for (const player of [players?.black, players?.white]) {
+    const search = player?.search;
+    if (!search) continue;
+    const id = typeof search.model_id === 'string' && search.model_id.trim()
+      ? search.model_id.trim()
+      : typeof search.evaluator_id === 'string' && search.evaluator_id.trim()
+        ? search.evaluator_id.trim()
+        : '';
+    if (id) ids.add(id);
+  }
+  return [...ids].map((id) => {
+    const info = (models ?? []).find((m) => m.model_id === id);
+    if (!info) return id;
+    const name = info.display_name?.trim() || info.model_id;
+    return info.model_version ? `${name} v${info.model_version}` : name;
+  });
+}
 
 export function columnLabel(x: number): string {
   if (!Number.isInteger(x) || x < 0) return '?';

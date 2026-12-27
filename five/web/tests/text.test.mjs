@@ -6,6 +6,7 @@ import {
   coordLabel,
   describeError,
   difficultyLabel,
+  effectiveModelLabels,
   formatMs,
   resultReason,
   resultSummary,
@@ -69,4 +70,22 @@ test('search stats show real fields only and label Q as Q (never win rate)', () 
   assert.deepEqual(searchStatItems(null), []);
   assert.equal(candidateText({ x: 7, y: 7, visits: 1500 }), 'H8 · 1,500 次访问');
   assert.equal(candidateText({ x: 7, y: 7, q: 0.25 }), 'H8 · Q 0.250');
+});
+
+test('game info only names the model/evaluator actually configured for this game', () => {
+  const models = [
+    { model_id: 'nn-preview', model_version: '0.0.0', display_name: 'NN model slot', available: false, unavailable_reason: 'model_not_found' },
+    { model_id: 'uniform-v1', model_version: '1.0.0', display_name: 'Uniform Evaluator', available: true },
+  ];
+  assert.deepEqual(effectiveModelLabels({ black: { type: 'human' }, white: { type: 'ai', difficulty: 'medium' } }, models), []);
+  assert.deepEqual(
+    effectiveModelLabels({ black: { type: 'human' }, white: { type: 'ai', search: { model_id: 'uniform-v1', evaluator_id: 'ignored-when-model-present' } } }, models),
+    ['Uniform Evaluator v1.0.0'],
+  );
+  assert.deepEqual(
+    effectiveModelLabels({ black: { type: 'ai', search: { evaluator_id: 'uniform-v1' } }, white: { type: 'ai', search: { model_id: 'custom-model' } } }, models),
+    ['Uniform Evaluator v1.0.0', 'custom-model'],
+  );
+  assert.equal(effectiveModelLabels(null, models).length, 0);
+  assert.ok(!effectiveModelLabels({ black: { type: 'human' }, white: { type: 'ai' } }, models).join(' ').includes('model_not_found'));
 });

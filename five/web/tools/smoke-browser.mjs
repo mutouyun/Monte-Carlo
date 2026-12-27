@@ -229,6 +229,7 @@ const SNAPSHOT_EXPR = `(() => {
     players: text('players-info'),
     engine: text('engine-info'),
     model: text('model-info'),
+    modelRowHidden: hidden('model-row'),
     session: text('session-info'),
     appSession: app?.dataset.session ?? null,
     stateVersion: app?.dataset.stateVersion ?? null,
@@ -617,7 +618,7 @@ async function main() {
     assert(initial.rule.includes('Freestyle Gomoku'), `rule info (${initial.rule})`);
     assert(initial.geometry.includes('15 × 15') && initial.geometry.includes('连 5'), `geometry info (${initial.geometry})`);
     assert(initial.engine.includes('Classic MCTS'), `engine info (${initial.engine})`);
-    assert(initial.model.includes('uniform-v1'), `model info from hello (${initial.model})`);
+    assert(initial.modelRowHidden === true && !initial.bodyText.includes('model_not_found') && !initial.bodyText.includes('nn-preview'), `model row hidden when the game uses no model (${initial.model})`);
     assert(initial.players.includes('黑 人类') && initial.players.includes('白 AI'), `players info (${initial.players})`);
     assert(initial.points === 225 && initial.occupied.empty === 225 && initial.occupied.legal === 225, `225-point accessible board mirror (${JSON.stringify(initial.occupied)})`);
     assert(initial.undoDisabled === true && initial.hintButtonDisabled === false && initial.reviewDisabled === false, 'initial control availability');
