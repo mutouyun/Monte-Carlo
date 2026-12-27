@@ -183,6 +183,8 @@ function applyStatus(view: StatusView): void {
   statusSub.textContent = view.sub;
   statusBadge.textContent = view.badge;
   statusHint.textContent = view.hint;
+  if (view.state === 'connecting') serverInfo.textContent = '正在连接…';
+  if (view.state === 'error') serverInfo.textContent = '未连接';
   placeholderText.textContent = view.showBoard ? '' : view.title;
   placeholder.dataset.error = view.state === 'error' ? 'true' : 'false';
   reloadButton.hidden = !view.showReload;

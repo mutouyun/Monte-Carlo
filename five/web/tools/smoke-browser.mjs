@@ -527,6 +527,7 @@ async function main() {
       const errorState = await waitForErrorState(cdp);
       assert(errorState.theme === themeId, `error-state theme is ${themeId} (got ${errorState.theme})`);
       assert(errorState.statusTitle === '无法连接本机引擎', `error-state title (got ${JSON.stringify(errorState.statusTitle)})`);
+      assert(errorState.serverInfo === '未连接', `${themeId}: error-state topbar pill reflects disconnection (got ${JSON.stringify(errorState.serverInfo)})`);
       const base = await readReloadButton(cdp);
       assert(base && base.width > 0 && base.height > 0 && base.hidden === false, `${themeId}: reload button is visible in the error view`);
       const hovered = await hoverReloadButton(cdp);
@@ -546,6 +547,7 @@ async function main() {
     console.log(`SMOKE theme c-instrument accent=${c.accent} sidebar=${c.sidebarWidth} scheme=${c.scheme} canvasHash=${c.canvas.hash} sessionUnchanged=true`);
     console.log(`SMOKE reload theme=${reloaded.theme} status=${reloaded.statusState} cleanUrl=true cookieReconnect=true`);
     console.log(`SMOKE consoleErrors=${normalConsoleErrors} (normal flow) tokenLeaks=0`);
+    console.log('SMOKE errorStatePill=未连接 observedIn=3-skins');
     console.log(`SMOKE buttonReadability=${readability.map((r) => `${r.themeId}[hover=${r.hover.toFixed(2)},active=${r.active.toFixed(2)},focus=${r.focus.toFixed(2)}]`).join(' ')}`);
     console.log(`SMOKE screenshots=${[shotA, shotB, shotC].join(' | ')}`);
     console.log('SMOKE PASS');
