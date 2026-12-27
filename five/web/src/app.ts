@@ -162,7 +162,7 @@ const overrideHints: Record<SearchOverrideKey, HTMLElement> = {
   max_simulations: getEl<HTMLElement>('hint-simulations'),
   max_depth: getEl<HTMLElement>('hint-depth'),
   threads: getEl<HTMLElement>('hint-threads'),
-  max_candidates: getEl<HTMLElement>('hint-candidates'),
+  max_candidates: getEl<HTMLElement>('hint-candidates-limit'),
 };
 
 // Confirm dialog

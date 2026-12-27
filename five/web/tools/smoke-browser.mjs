@@ -289,6 +289,16 @@ const SNAPSHOT_EXPR = `(() => {
     hintSub: text('hint-sub'),
     hintStats: text('hint-stats'),
     hintCandidates: text('hint-candidates'),
+    hintCandidateCount: qa('[data-testid="hint-candidates"] li').length,
+    hintCandidatesLimit: text('hint-candidates-limit'),
+    duplicateTestIds: (() => {
+      const seen = new Map();
+      for (const el of qa('[data-testid]')) {
+        const id = el.getAttribute('data-testid');
+        seen.set(id, (seen.get(id) ?? 0) + 1);
+      }
+      return [...seen.entries()].filter(([id, n]) => n > 1 && id !== 'board-point').map(([id]) => id);
+    })(),
     hintApplyHidden: hidden('hint-apply-button'),
     hintApplyDisabled: disabled('hint-apply-button'),
     hintIgnoreHidden: hidden('hint-ignore-button'),
@@ -612,6 +622,7 @@ async function main() {
     assert(initial.points === 225 && initial.occupied.empty === 225 && initial.occupied.legal === 225, `225-point accessible board mirror (${JSON.stringify(initial.occupied)})`);
     assert(initial.undoDisabled === true && initial.hintButtonDisabled === false && initial.reviewDisabled === false, 'initial control availability');
     assert(initial.undoHidden === false && initial.hintButtonHidden === false && initial.reviewHidden === false, 'undo/hint/review entries visible');
+    assert(initial.duplicateTestIds.length === 0, `data-testid values are unique (${initial.duplicateTestIds.join(',')})`);
     assert(initial.settingsOpen === false, 'settings dialog starts closed');
     assert(!initial.bodyText.includes('M0–M2') && !initial.bodyText.includes('M0-M2') && !initial.bodyText.includes('schema 1.0.1') && !initial.bodyText.includes('棋盘壳'), 'development labels removed');
     assert(initial.hash === '' && initial.url === `${gateway.origin}/`, 'bootstrap token fragment stripped from URL');
@@ -625,6 +636,7 @@ async function main() {
     assert(openSettingsSnap.ruleFieldNames.includes('overline_win'), `rule config fields from schema (${openSettingsSnap.ruleFieldNames.join(',')})`);
     assert(openSettingsSnap.ruleSummary.includes('15 × 15') && openSettingsSnap.ruleSummary.includes('连 5'), `rule summary (${openSettingsSnap.ruleSummary})`);
     assert(openSettingsSnap.hintTime.includes('60,000') && openSettingsSnap.hintThreads.includes('4'), `limits shown from hello (${openSettingsSnap.hintTime}; ${openSettingsSnap.hintThreads})`);
+    assert(openSettingsSnap.hintCandidatesLimit.includes('225'), `candidate limit hint shown from hello (${openSettingsSnap.hintCandidatesLimit})`);
     const shotSettingsA = await writeShot(cdp, args.outDir, 'p3a-settings-a-ink.png');
     const wsBeforeTheme = { ...ws };
     await pickThemeInOpenSettings(cdp, 'b-studio');
@@ -740,7 +752,7 @@ async function main() {
     await clickTestId(cdp, 'hint-button');
     s = await waitFor(cdp, 'hint result', (x) => x.hintHidden === false && /^建议 /.test(x.hintTitle) && x.hintApplyHidden === false, 15000);
     assert(s.moves === '0' && s.phase === 'human_turn', 'hint does not place a stone or change turn');
-    assert(s.hintStats.includes('模拟') && s.hintCandidates.includes('次访问'), `hint shows real search fields (${s.hintStats})`);
+    assert(s.hintStats.includes('模拟') && s.hintCandidates.includes('次访问') && s.hintCandidateCount > 0, `hint shows real search fields and candidate items (${s.hintStats}; items=${s.hintCandidateCount})`);
     const hintVersion = s.stateVersion;
     const shotHintB = await writeShot(cdp, args.outDir, 'p3a-hint-b-studio.png');
     await clickTestId(cdp, 'hint-apply-button');
