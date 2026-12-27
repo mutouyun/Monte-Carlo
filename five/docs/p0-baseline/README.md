@@ -15,6 +15,7 @@
 | 基线提交日期 | 2020-05-03 01:05:01 +0800（`update`） |
 | 本地分支 | `chore/p0-baseline`（从 `master` 切出；本地提交，未 push、未改 remote、未重写历史） |
 | 本地基线标签 | `p0-baseline-35afccd`（annotated，指向 `35afccd`，仅本地） |
+| P0 交付头（验收版本） | `41bc6ac60ea7fd14028bf4e07828572f7391a65e`（short `41bc6ac`，P0 第 6 个提交）；本地标签 `p0-delivered-41bc6ac`（annotated，仅本地）。`35afccd` 是未改代码的基线，两者不要混淆。 |
 | 工作区说明 | `docs/architecture/` 是此前 W9/W10 的架构页面，进入 P0 前即已存在且未跟踪；**未纳入本次 P0 提交**。P0 新增文件只在 `CMakeLists.txt`、`CMakePresets.json`、`.gitignore`、`scripts/`、`tools/`、`tests/`、`docs/p0-baseline/`。 |
 
 ### 1.1 环境（实测）
@@ -82,10 +83,10 @@ out\p0\bin\five_headless.exe move --x 7 --y 7 --timeout 0
 
 ```
 == five_headless smoke: moves=2 limit=unlimited timeout=0 ==
-ai-first wall_ms=1017 visits=3933 result=(7,7) callbacks=1 last_total=3932 max_total=3932 children=1
-player+ai wall_ms=1020 visits=118 result=(5,9) callbacks=1 last_total=3756 max_total=3756 children=98
-player+ai wall_ms=1015 visits=136 result=(4,11) callbacks=1 last_total=3734 max_total=3734 children=116
-after-restart wall_ms=1016 visits=4408 result=(7,7) callbacks=1 last_total=4385 max_total=4385 children=1
+ai-first wall_ms=1017 visits=3933 result=(7,7) callbacks=1 last_total=3932 max_total=3932 children=1 cb_first_ms=1016 cb_last_ms=1016
+player+ai wall_ms=1020 visits=118 result=(5,9) callbacks=1 last_total=3756 max_total=3756 children=98 cb_first_ms=1010 cb_last_ms=1010
+player+ai wall_ms=1015 visits=136 result=(4,11) callbacks=1 last_total=3734 max_total=3734 children=116 cb_first_ms=1007 cb_last_ms=1007
+after-restart wall_ms=1016 visits=4408 result=(7,7) callbacks=1 last_total=4385 max_total=4385 children=1 cb_first_ms=1010 cb_last_ms=1010
 SMOKE PASS
 ```
 
