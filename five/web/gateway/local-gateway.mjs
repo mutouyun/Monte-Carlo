@@ -28,7 +28,10 @@ const BIND_HOST = '127.0.0.1';
 const DEFAULT_PORT = 0;
 const DEFAULT_DIST = path.join(WEB_ROOT, 'dist');
 const DEFAULT_SERVER_BIN = path.join(FIVE_ROOT, 'out', 'p2', 'bin', 'five_server.exe');
-const DEFAULT_SERVER_ARGS = ['--transport', 'stdio'];
+// The server supports --eof-grace-ms since feat/p3-web; 0 makes the
+// stdin-close shutdown immediate. The 6s forced-kill fallback below still bounds
+// unresponsive children.
+const DEFAULT_SERVER_ARGS = ['--transport', 'stdio', '--eof-grace-ms', '0'];
 const DEFAULT_CHILD_EXIT_TIMEOUT_MS = 6000;
 const MAX_MESSAGE_BYTES = 4 * 1024 * 1024;
 const MAX_WS_BUFFERED_BYTES = 8 * 1024 * 1024;
