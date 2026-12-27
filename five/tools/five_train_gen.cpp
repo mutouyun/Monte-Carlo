@@ -18,6 +18,7 @@
 // is NOT part of five_core/five_search or the runtime service.
 #include <algorithm>
 #include <chrono>
+#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
