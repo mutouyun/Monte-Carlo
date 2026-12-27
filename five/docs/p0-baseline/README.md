@@ -31,7 +31,7 @@
 | Windows SDK | `10.0.26100.0` |
 | Shell | Windows PowerShell `5.1.26100.10248`（脚本也应为 PowerShell 7 兼容） |
 | 旧 Qt5 / VS2017 (v141) | 本机无 Qt5；旧 GDI 工程依赖 VS2017 `v141` + SDK `10.0.17134.0` + 预编译 `five.lib`。**旧 UI 不复活、不构建**（按任务单与决策记录 8）。核心库不依赖 Qt/Win32，仅 C++17 STL。 |
-| 测试时机器状态 | 与其他 Bot 的预研任务共享 4 核机器，基准期间有并行负载；rollouts/s 波动较大（约 1.7k–4.0k/s），详见 §4.4。 |
+| 测试时机器状态 | 与其他 Bot 的预研任务共享 4 核机器，基准期间有并行负载；rollouts/s 波动较大（实测约 1.2k–4.0k/s），详见 §4.4。 |
 
 ## 2. 一键构建
 
@@ -169,7 +169,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-bench.ps1 -Repea
 
 ### 4.4 噪声与口径说明
 
-- 基准运行期间本机同时有其他 Bot 的预研任务；4 个逻辑核被共享，CPU%在 160%–366% 间变化，rollouts/s 最低约 1.6k、最高约 4.0k。主表用 3 次重复中位数，CSV/JSON 保留全部原始样本（`out/p0/results/bench.json` 的 `runs` 数组；归档同结构）。
+- 基准运行期间本机同时有其他 Bot 的预研任务；4 个逻辑核被共享，CPU%在 107%–366% 间变化，rollouts/s 最低约 1.2k、最高约 4.0k。主表用 3 次重复中位数，CSV/JSON 保留全部原始样本（`out/p0/results/bench.json` 的 `runs` 数组；归档同结构）。归档主基准之后、同日另跑过一轮不含 31 秒/隔离场景的 `p0-gate.ps1`（验证脚本链）：`limit-1000` 3 次仅 1190–2093 rollouts/s（机器更忙），且因未先跑 31 秒场景，进程 WS 仅约 24MB；这再次说明 **rps 受共享负载影响、内存按进程累计**，对比时须同机同时段并看多次重复分布，不能拿单次值直接当回归依据。
 - 旧引擎不可设 seed：RNG 为每线程 `std::default_random_engine(std::random_device{}())`，`get_best()` 平票依赖 `unordered_map` 迭代顺序；同预算重复间结果/rollouts 不同是预期行为。P0 不做确定性断言，也不设性能门禁阈值；阈值方法由 QA 在门禁草案中定义（建议后续用多次重复的中位数 + 相对 P0 的比例范围）。
 - 「思考时间」包含旧实现每秒检查点之间的 sleep 等待与 join 尾部，所以 1 秒预算下平均 rollouts/s 会低于纯并行 rollout 峰值；这是旧 API 的**观测语义**，不是纯算法吞吐。
 - 内存/线程为 50ms 采样，可能漏掉更短的尖峰；`ws_process_peak_kb` 为进程生命周期高水位（累计），解释同 §4.2。主基准的每行 JSON/CSV 同时包含 `ws_peak_kb`、`private_peak_kb`、`ws_process_peak_kb`。
@@ -269,7 +269,7 @@ bench.csv   C677F73128955BD35C234CA00E21944268F54EC65D372E546D12B3DAF233C777
 smoke.txt   2C84C433357C940588AA10591C48550AF49B76B4FE05EEDB5AFFA3367F7038D3
 ```
 
-归档在各文件自身目录下（若后续追加重复实验，以 git 历史为准）。
+（`bench-isolated*.csv/txt` 为两次独立进程运行；完整 CSV/JSON 含全部单次样本。）
 
 ## 8. QA 独立复核步骤
 
