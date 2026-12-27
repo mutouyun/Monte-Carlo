@@ -230,6 +230,7 @@ let activeSettings: GameSettings | null = null;
 let settingsDraft: GameSettings | null = null;
 let ruleFieldElements = new Map<string, HTMLInputElement | HTMLSelectElement>();
 let confirmResolve: ((ok: boolean) => void) | null = null;
+let noticeTimer: number | null = null;
 
 const mirror = new BoardMirror(boardPoints, {
   onActivate: (x, y) => {
@@ -252,6 +253,10 @@ function announce(text: string, assertive = false): void {
 }
 
 function showNotice(title: string, message: string, detail = '', kind: 'error' | 'info' = 'error'): void {
+  if (noticeTimer !== null) {
+    window.clearTimeout(noticeTimer);
+    noticeTimer = null;
+  }
   noticeCard.hidden = false;
   noticeCard.dataset.kind = kind;
   noticeCard.setAttribute('role', kind === 'error' ? 'alert' : 'status');
@@ -259,6 +264,12 @@ function showNotice(title: string, message: string, detail = '', kind: 'error' |
   noticeDetail.textContent = detail;
   noticeDetail.hidden = detail.length === 0;
   if (kind === 'error') announce(message, true);
+  if (kind === 'info') {
+    noticeTimer = window.setTimeout(() => {
+      noticeTimer = null;
+      if (!noticeCard.hidden && noticeCard.dataset.kind === 'info') clearNotice();
+    }, 4500);
+  }
 }
 
 function showUiError(error: UiError): void {
@@ -266,6 +277,10 @@ function showUiError(error: UiError): void {
 }
 
 function clearNotice(): void {
+  if (noticeTimer !== null) {
+    window.clearTimeout(noticeTimer);
+    noticeTimer = null;
+  }
   noticeCard.hidden = true;
   noticeText.textContent = '';
   noticeDetail.textContent = '';
@@ -442,7 +457,22 @@ function applyControls(): void {
   const ready = appPhase === 'ready' && hasState && !busyNewGame && !undoInFlight && !disconnected;
   openSettingsButton.disabled = !hello || appPhase === 'error' || disconnected;
   openReviewButton.hidden = true;
-  undoButton.hidden = true;
+  const undoCapable = !!hello && supports('undo');
+  undoButton.hidden = !undoCapable;
+  const humanMove = !!lastState && lastState.move_history.some((m) => m.source === 'human');
+  const undoBlocked = !ready || !lastState || busyMove !== null || undoInFlight || cancelPending
+    || lastState.phase === 'waiting' || !humanMove;
+  undoButton.disabled = undoBlocked;
+  if (!undoCapable) undoButton.title = '';
+  else if (!lastState) undoButton.title = '请等待对局开始';
+  else if (undoInFlight) undoButton.title = '正在悔棋…';
+  else if (cancelPending) undoButton.title = '正在取消 AI 思考，请稍候';
+  else if (busyMove) undoButton.title = '正在落子，请稍候';
+  else if (!humanMove) undoButton.title = '还没有你的落子可以悔棋';
+  else if (lastState.phase === 'ai_thinking') undoButton.title = '取消 AI 思考并悔棋（撤回你最近的一手）';
+  else if (lastState.phase === 'game_over') undoButton.title = '悔棋并继续对局';
+  else if (lastState.phase === 'ai_turn' && aiPaused) undoButton.title = '悔棋（撤回你最近的一手）';
+  else undoButton.title = '悔棋（撤回你最近的一手及之后着法）';
   hintButton.hidden = true;
   newGameButton.disabled = !ready || !lastState;
   newGameButton.textContent = lastState?.phase === 'game_over' ? '再来一局' : '新对局';
@@ -836,6 +866,49 @@ async function resumeAi(): Promise<void> {
   refreshReadyStatus();
   renderSearchCard();
   await requestAiNow();
+}
+
+async function undoMove(): Promise<void> {
+  if (!lastState || appPhase !== 'ready' || undoInFlight || busyNewGame || busyMove || cancelPending || !supports('undo')) return;
+  if (!lastState.move_history.some((m) => m.source === 'human')) {
+    announce('还没有你的落子可以悔棋。', true);
+    return;
+  }
+  const wasThinking = lastState.phase === 'ai_thinking';
+  if (wasThinking) {
+    aiPaused = true;
+    aiPausedReason = 'cancelled';
+  }
+  undoInFlight = true;
+  cancelPending = false;
+  applyControls();
+  try {
+    await client.undo();
+    aiThinking = null;
+    aiRequestId = null;
+    aiRequestPending = false;
+    aiLastFinished = null;
+    const after = lastState;
+    const count = after?.move_count ?? 0;
+    const title = wasThinking ? '已取消 AI 思考并悔棋' : '已悔棋';
+    const message = after?.phase === 'game_over' ? '对局继续。' : `回到第 ${count} 手后。`;
+    showNotice(title, message, '', 'info');
+    announce(`${title}${message}`);
+  } catch (err) {
+    const info = describeError(err);
+    showUiError(info);
+    if (info.code === 'version_conflict' || info.code === 'session_not_found') await reconcileState();
+  } finally {
+    undoInFlight = false;
+    if (lastState && appPhase === 'ready') {
+      renderDetails(lastState);
+      renderBoardView(false);
+      applyStatus(liveStatus(lastState));
+      void maybeDriveAi(lastState);
+    } else {
+      applyControls();
+    }
+  }
 }
 
 // ---------------- settings dialog ----------------
@@ -1311,7 +1384,7 @@ settingsClose.addEventListener('click', closeSettings);
 settingsCancel.addEventListener('click', closeSettings);
 settingsApply.addEventListener('click', () => { void applySettings(); });
 openReviewButton.addEventListener('click', () => { /* enabled with review milestone */ });
-undoButton.addEventListener('click', () => { /* enabled with undo milestone */ });
+undoButton.addEventListener('click', () => { void undoMove(); });
 hintButton.addEventListener('click', () => { /* enabled with hint milestone */ });
 
 settingsRule.addEventListener('change', () => {
@@ -1378,7 +1451,10 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (key === 'u') {
-    /* undo shortcut wired with undo milestone */
+    if (!undoButton.disabled) {
+      event.preventDefault();
+      void undoMove();
+    }
   } else if (key === 'h') {
     /* hint shortcut wired with hint milestone */
   }
