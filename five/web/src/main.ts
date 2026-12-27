@@ -13,6 +13,7 @@ import { WebSocketTransport } from './transport/websocket.ts';
 import { ThemeRegistry } from './theme/theme-registry.ts';
 import { ThemeController } from './theme/theme-controller.ts';
 import { themeToCanvasTheme } from './theme/canvas-theme.ts';
+import { resolveBrandGlyph } from './theme/brand-mark.ts';
 import type { ThemeV1 } from './theme/contract.ts';
 import { BoardRenderer } from './render/board-renderer.ts';
 
@@ -36,6 +37,7 @@ const reloadButton = getEl<HTMLButtonElement>('reload-button');
 const boardFrame = getEl<HTMLElement>('board-frame');
 const boardCanvas = getEl<HTMLCanvasElement>('board');
 const serverInfo = getEl<HTMLElement>('server-info');
+const brandMark = getEl<HTMLElement>('brand-mark');
 const themeSwitcher = getEl<HTMLDivElement>('theme-switcher');
 const currentThemeLabel = getEl<HTMLElement>('current-theme');
 const ruleInfo = getEl<HTMLElement>('rule-info');
@@ -87,6 +89,7 @@ for (const summary of themeRegistry.list()) {
 
 function syncThemeUi(theme: ThemeV1): void {
   currentThemeLabel.textContent = `${theme.name} · v${theme.version}`;
+  brandMark.textContent = resolveBrandGlyph(theme);
   app.dataset.theme = theme.theme_id;
   for (const [themeId, button] of themeButtons) {
     button.setAttribute('aria-checked', themeId === theme.theme_id ? 'true' : 'false');

@@ -3,7 +3,7 @@
   "contract": "five.theme/v1",
   "schema_version": 1,
   "theme_id": "a-ink",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "name": "墨韵 Kaya",
   "name_en": "Ink & Kaya",
   "preferred_scheme": "light",
@@ -205,6 +205,7 @@
         "backdropBlurPx": 12
       },
       "brandMark": {
+        "glyph": "五",
         "background": "linear-gradient(145deg, #C24837, #9B2F23)",
         "color": "#FBF1E2",
         "radiusPx": 7,

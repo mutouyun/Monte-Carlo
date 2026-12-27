@@ -3,7 +3,7 @@
   "contract": "five.theme/v1",
   "schema_version": 1,
   "theme_id": "b-studio",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "name": "澄明 Studio",
   "name_en": "Clarity Studio",
   "preferred_scheme": "light",
@@ -201,6 +201,7 @@
     "components": {
       "titlebar": { "background": "rgba(255, 255, 255, 0.94)", "borderBottom": "#E5E8EE", "backdropBlurPx": 0 },
       "brandMark": {
+        "glyph": "5",
         "background": "linear-gradient(145deg, #4672FF, #2447D8)",
         "color": "#FFFFFF",
         "radiusPx": 10,

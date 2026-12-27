@@ -10,6 +10,7 @@ import { THEME_CSS_VARS } from '../src/theme/theme-css.generated.ts';
 import { ThemeRegistry } from '../src/theme/theme-registry.ts';
 import { ThemeController } from '../src/theme/theme-controller.ts';
 import { themeToCanvasTheme } from '../src/theme/canvas-theme.ts';
+import { DEFAULT_BRAND_GLYPH, resolveBrandGlyph } from '../src/theme/brand-mark.ts';
 import {
   THEME_STORAGE_KEY,
   readStoredThemeId,
@@ -209,6 +210,29 @@ test('ThemeController switches skins without changing document.title or other co
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;
   }
+});
+
+test('brand mark glyph comes from theme components.brandMark.glyph with 五 fallback for missing or invalid values', () => {
+  assert.equal(DEFAULT_BRAND_GLYPH, '五');
+  assert.deepEqual(THEMES.map((theme) => resolveBrandGlyph(theme)), ['五', '5', '5']);
+  assert.equal(THEMES[0].tokens.components.brandMark.glyph, '五');
+  assert.equal(THEMES[1].tokens.components.brandMark.glyph, '5');
+  assert.equal(THEMES[2].tokens.components.brandMark.glyph, '5');
+  assert.equal(THEME_CSS_VARS['a-ink']['--five-comp-brand-mark-glyph'], '五');
+  assert.equal(THEME_CSS_VARS['b-studio']['--five-comp-brand-mark-glyph'], '5');
+
+  const withGlyph = (glyph) => ({ tokens: { components: { brandMark: glyph === undefined ? {} : { glyph } } } });
+  assert.equal(resolveBrandGlyph(withGlyph(undefined)), '五');
+  assert.equal(resolveBrandGlyph({ tokens: { components: {} } }), '五');
+  assert.equal(resolveBrandGlyph({ tokens: {} }), '五');
+  assert.equal(resolveBrandGlyph(null), '五');
+  assert.equal(resolveBrandGlyph(withGlyph('')), '五');
+  assert.equal(resolveBrandGlyph(withGlyph('   ')), '五');
+  assert.equal(resolveBrandGlyph(withGlyph('A B')), '五');
+  assert.equal(resolveBrandGlyph(withGlyph('12345')), '五');
+  assert.equal(resolveBrandGlyph(withGlyph(5)), '五');
+  assert.equal(resolveBrandGlyph(withGlyph('黑')), '黑');
+  assert.equal(resolveBrandGlyph(withGlyph('FIVE')), 'FIVE');
 });
 
 test('pre-paint theme-boot.js is generated with the contract key/default and carries no token or remote URLs', () => {

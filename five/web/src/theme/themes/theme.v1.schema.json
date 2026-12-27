@@ -297,6 +297,21 @@
         "components": {
           "type": "object",
           "required": ["titlebar", "brandMark", "brandWord", "brandTag", "nav", "card", "status", "chip", "button", "result", "input", "dialog", "moves", "switch", "tag"],
+          "properties": {
+            "brandMark": {
+              "type": "object",
+              "properties": {
+                "glyph": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^\\S{1,4}$",
+                  "default": "五",
+                  "description": "Optional brand-mark glyph (1-4 non-whitespace characters). Only the brand mark may vary with the theme; other copy must not. Clients fall back to 五 when absent; A ships 五, B/C ship 5."
+                }
+              },
+              "additionalProperties": true
+            }
+          },
           "additionalProperties": true
         }
       }

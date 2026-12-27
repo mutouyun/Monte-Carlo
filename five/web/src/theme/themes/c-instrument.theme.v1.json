@@ -3,7 +3,7 @@
   "contract": "five.theme/v1",
   "schema_version": 1,
   "theme_id": "c-instrument",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "name": "玄夜 Instrument",
   "name_en": "Nocturne Instrument",
   "preferred_scheme": "dark",
@@ -201,6 +201,7 @@
     "components": {
       "titlebar": { "background": "rgba(10, 14, 20, 0.84)", "borderBottom": "rgba(150, 185, 220, 0.10)", "backdropBlurPx": 14 },
       "brandMark": {
+        "glyph": "5",
         "background": "linear-gradient(145deg, #1D2C3C, #0B1119)",
         "color": "#9FE9F5",
         "radiusPx": 9,

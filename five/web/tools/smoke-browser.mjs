@@ -179,6 +179,7 @@ const SNAPSHOT_EXPR = `(() => {
     statusSub: q('[data-testid="status-sub"]')?.textContent ?? null,
     badge: q('[data-testid="status-badge"]')?.textContent ?? null,
     serverInfo: q('[data-testid="server-info"]')?.textContent ?? null,
+    brandMark: q('[data-testid="brand-mark"]')?.textContent ?? null,
     rule: q('[data-testid="rule-info"]')?.textContent ?? null,
     geometry: q('[data-testid="geometry-info"]')?.textContent ?? null,
     moves: q('[data-testid="move-count"]')?.textContent ?? null,
@@ -436,6 +437,7 @@ async function main() {
     const initial = await waitForReady(cdp);
     assert(initial.theme === 'a-ink', `initial theme is a-ink (got ${initial.theme})`);
     assert(initial.title === 'five · 五子棋', `static document title (got ${JSON.stringify(initial.title)})`);
+    assert(initial.brandMark === '五', `brand mark glyph for A (got ${JSON.stringify(initial.brandMark)})`);
     assert(initial.scheme === 'light', 'initial scheme light');
     assert(initial.checkedTheme === 'a-ink', 'a-ink checked in switcher');
     assert(initial.themeOptions === 3, 'three built-in theme options');
@@ -469,6 +471,7 @@ async function main() {
     assert(b.appSession === initial.appSession && b.appStateVersion === initial.appStateVersion, 'theme switch B leaves session/version unchanged');
     assert(b.canvas.hash !== initial.canvas.hash, 'Canvas pixels change for B');
     assert(b.title === initial.title, `theme switch to B keeps document.title (got ${JSON.stringify(b.title)})`);
+    assert(b.brandMark === '5', `brand mark glyph for B (got ${JSON.stringify(b.brandMark)})`);
     assert(!b.bodyText.includes(gateway.token) && !b.storageDump.includes(gateway.token), 'token absent after B switch');
     const shotB = await writeShot(cdp, args.outDir, 'm0m2-b-studio.png');
 
@@ -484,6 +487,7 @@ async function main() {
     assert(c.appSession === initial.appSession && c.appStateVersion === initial.appStateVersion, 'theme switch C leaves session/version unchanged');
     assert(c.canvas.hash !== initial.canvas.hash && c.canvas.hash !== b.canvas.hash, 'Canvas pixels differ for A/B/C');
     assert(c.title === initial.title, `theme switch to C keeps document.title (got ${JSON.stringify(c.title)})`);
+    assert(c.brandMark === '5', `brand mark glyph for C (got ${JSON.stringify(c.brandMark)})`);
     assert(!c.bodyText.includes(gateway.token) && !c.storageDump.includes(gateway.token), 'token absent after C switch');
     const shotC = await writeShot(cdp, args.outDir, 'm0m2-c-instrument.png');
 
@@ -494,6 +498,7 @@ async function main() {
     const reloaded = await waitForReloadReady(cdp);
     assert(reloaded.theme === 'c-instrument', `persisted theme after reload (${reloaded.theme})`);
     assert(reloaded.title === initial.title, `reload keeps document.title (got ${JSON.stringify(reloaded.title)})`);
+    assert(reloaded.brandMark === '5', `reload keeps C brand mark glyph (got ${JSON.stringify(reloaded.brandMark)})`);
     assert(reloaded.localStorageTheme === 'c-instrument', 'localStorage still c-instrument after reload');
     assert(reloaded.scheme === 'dark' && reloaded.accent === themeC.tokens.color.accent.primary, 'C theme variables reapplied after reload');
     assert(reloaded.checkedTheme === 'c-instrument', 'C checked after reload');
@@ -528,6 +533,7 @@ async function main() {
       assert(errorState.theme === themeId, `error-state theme is ${themeId} (got ${errorState.theme})`);
       assert(errorState.statusTitle === '无法连接本机引擎', `error-state title (got ${JSON.stringify(errorState.statusTitle)})`);
       assert(errorState.serverInfo === '未连接', `${themeId}: error-state topbar pill reflects disconnection (got ${JSON.stringify(errorState.serverInfo)})`);
+      assert(errorState.brandMark === (themeId === 'a-ink' ? '五' : '5'), `${themeId}: brand mark glyph in error view (got ${JSON.stringify(errorState.brandMark)})`);
       const base = await readReloadButton(cdp);
       assert(base && base.width > 0 && base.height > 0 && base.hidden === false, `${themeId}: reload button is visible in the error view`);
       const hovered = await hoverReloadButton(cdp);
@@ -542,7 +548,8 @@ async function main() {
 
     console.log(`SMOKE chrome=${chromePath}`);
     console.log(`SMOKE gateway=${gateway.origin}/ (bound=${gateway.host}, ephemeral port)`);
-    console.log(`SMOKE initial theme=${initial.theme} status=${initial.statusState} title=${initial.statusTitle} session=${initial.appSession} stateVersion=${initial.appStateVersion} canvas=${initial.canvas.width}x${initial.canvas.height}`);
+    console.log(`SMOKE initial theme=${initial.theme} status=${initial.statusState} title=${initial.statusTitle} brand=${initial.brandMark} session=${initial.appSession} stateVersion=${initial.appStateVersion} canvas=${initial.canvas.width}x${initial.canvas.height}`);
+    console.log(`SMOKE brandMark A=${initial.brandMark} B=${b.brandMark} C=${c.brandMark} documentTitle=${JSON.stringify(c.title)}`);
     console.log(`SMOKE theme b-studio accent=${b.accent} sidebar=${b.sidebarWidth} canvasHash=${b.canvas.hash} sessionUnchanged=true`);
     console.log(`SMOKE theme c-instrument accent=${c.accent} sidebar=${c.sidebarWidth} scheme=${c.scheme} canvasHash=${c.canvas.hash} sessionUnchanged=true`);
     console.log(`SMOKE reload theme=${reloaded.theme} status=${reloaded.statusState} cleanUrl=true cookieReconnect=true`);
