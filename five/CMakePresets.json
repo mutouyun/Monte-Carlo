@@ -14,7 +14,9 @@
       "binaryDir": "${sourceDir}/out/p0",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "FIVE_BUILD_P0_TOOLS": "ON"
+        "FIVE_BUILD_P0_TOOLS": "ON",
+        "FIVE_BUILD_P1_CORE": "OFF",
+        "FIVE_BUILD_PRESET": "p0-release"
       }
     },
     {
@@ -24,7 +26,33 @@
       "binaryDir": "${sourceDir}/out/p0-debug",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "FIVE_BUILD_P0_TOOLS": "ON"
+        "FIVE_BUILD_P0_TOOLS": "ON",
+        "FIVE_BUILD_P1_CORE": "OFF",
+        "FIVE_BUILD_PRESET": "p0-debug"
+      }
+    },
+    {
+      "name": "p1-release",
+      "displayName": "P1 five_core + five_search + all P0/P1 tools and tests (Ninja, Release)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/p1",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "FIVE_BUILD_P0_TOOLS": "ON",
+        "FIVE_BUILD_P1_CORE": "ON",
+        "FIVE_BUILD_PRESET": "p1-release"
+      }
+    },
+    {
+      "name": "p1-debug",
+      "displayName": "P1 five_core + five_search + all P0/P1 tools and tests (Ninja, Debug)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/p1-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "FIVE_BUILD_P0_TOOLS": "ON",
+        "FIVE_BUILD_P1_CORE": "ON",
+        "FIVE_BUILD_PRESET": "p1-debug"
       }
     }
   ],
@@ -36,12 +64,27 @@
     {
       "name": "p0-debug",
       "configurePreset": "p0-debug"
+    },
+    {
+      "name": "p1-release",
+      "configurePreset": "p1-release"
+    },
+    {
+      "name": "p1-debug",
+      "configurePreset": "p1-debug"
     }
   ],
   "testPresets": [
     {
       "name": "p0-release",
       "configurePreset": "p0-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "p1-release",
+      "configurePreset": "p1-release",
       "output": {
         "outputOnFailure": true
       }

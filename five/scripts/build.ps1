@@ -21,7 +21,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$buildDir = if ($Preset -eq 'p0-debug') { 'out/p0-debug' } else { 'out/p0' }
+# MSVC + Ninja header dependency tracking: on this zh-CN VS/CMake the localized
+# /showIncludes prefix is mis-encoded in rules.ninja unless the console code
+# page is UTF-8, which silently disables header dependency tracking (header
+# edits would not trigger rebuilds). Switch this console to UTF-8 first.
+try { & chcp.com 65001 | Out-Null } catch { }
+$env:VSLANG = '1033'
+$buildDir = switch ($Preset) {
+    'p0-release' { 'out/p0' }
+    'p0-debug'   { 'out/p0-debug' }
+    'p1-release' { 'out/p1' }
+    'p1-debug'   { 'out/p1-debug' }
+    default      { 'out/p1' }
+}
 $vsRoot = $null
 
 if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
