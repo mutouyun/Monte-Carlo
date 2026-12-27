@@ -4,6 +4,7 @@
 > - P0 基线（legacy 现状、构建/冒烟/基准/旧行为对照）：[`docs/p0-baseline/README.md`](docs/p0-baseline/README.md)
 > - P1 规则内核与接口契约：[`docs/p1-rule-core/README.md`](docs/p1-rule-core/README.md)、[`rules.md`](docs/p1-rule-core/rules.md)、[`api-and-versions.md`](docs/p1-rule-core/api-and-versions.md)、[`golden.md`](docs/p1-rule-core/golden.md)、[`legacy-and-migration.md`](docs/p1-rule-core/legacy-and-migration.md)
 > - P2 服务/协议/经典 MCTS/适配器：[`docs/p2-service-protocol/README.md`](docs/p2-service-protocol/README.md)、[`protocol-v1.md`](docs/p2-service-protocol/protocol-v1.md)、[`search-and-difficulty.md`](docs/p2-service-protocol/search-and-difficulty.md)、[`benchmark-and-robustness.md`](docs/p2-service-protocol/benchmark-and-robustness.md)、[`legacy-adapter.md`](docs/p2-service-protocol/legacy-adapter.md)；canonical 协议资产 `protocol/`（schema v1 revision 1.0.1 + fixtures + Node 校验器）
+> - P4A A1 训练数据生成器（可选离线工具，不进入运行时）：[`docs/p4a-training/README.md`](docs/p4a-training/README.md)；P3a stdio 网关保障：[`docs/p4a-training/stdio-gateway.md`](docs/p4a-training/stdio-gateway.md)
 > - 架构与决策记录：`D:\Develop\github\_team\reports\five-architecture-and-tech-plan.md` v1.1；架构页 `docs/architecture/`（历史）
 
 ## 快速开始（Windows，VS Build Tools）
@@ -24,6 +25,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\p1-gate.ps1
 
 # P0 legacy 门禁（旧引擎基线；p0 预设不构建 P1 目标）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Preset p0-release -Test
+
+# P4A A1 离线训练数据生成器（可选，默认 OFF；仅 core/search，不构建 P2 服务）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Preset p4a-release -Test
 ```
 
 产物在 `out/p2/bin/`（或 `out/p1/bin/`、`out/p0/bin/`）；P2 新增：

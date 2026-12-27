@@ -7,6 +7,7 @@
 - `fixtures/v1/valid-cases.json`（48 条）、`invalid-cases.json`（25 条）、`golden-valid.ndjson`（48 行，与 valid-cases 一一对应）、`server-session.ndjson`（`five_server --transport stdio` 真实抓取的 39 行会话）。
 - `validate-fixtures.mjs`：校验 valid/golden/invalid；`validate-ndjson.mjs`：校验任意服务端 NDJSON（`--allow-unknown-events` 可按客户端策略跳过未知事件）。
 - `capture-server-session.mjs`：重新抓取 `server-session.ndjson`（先构建 p2-release；默认使用 `out/p2/bin/five_server.exe`）。
+- `stdio-gateway-smoke.mjs`：P3a 本地网关风格 `five_server --transport stdio` smoke（CRLF、异常恢复、`--eof-grace-ms 0` 立即取消回收、默认 EOF 排空）；CTest 名称 `p3.stdio_gateway`。
 
 ```powershell
 # 在 five/ 目录

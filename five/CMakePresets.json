@@ -85,6 +85,21 @@
         "FIVE_BUILD_P2_SERVICE": "ON",
         "FIVE_BUILD_PRESET": "p2-debug"
       }
+    },
+    {
+      "name": "p4a-release",
+      "displayName": "P4A A1 offline training data generator (five_core/five_search only, Release)",
+      "description": "Builds five_train_gen (optional training tool target, FIVE_BUILD_TRAINING_TOOLS=ON). P2 service and P0 legacy tools are OFF; protocol/runtime unchanged.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/p4a",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "FIVE_BUILD_P0_TOOLS": "OFF",
+        "FIVE_BUILD_P1_CORE": "ON",
+        "FIVE_BUILD_P2_SERVICE": "OFF",
+        "FIVE_BUILD_TRAINING_TOOLS": "ON",
+        "FIVE_BUILD_PRESET": "p4a-release"
+      }
     }
   ],
   "buildPresets": [
@@ -111,6 +126,10 @@
     {
       "name": "p2-debug",
       "configurePreset": "p2-debug"
+    },
+    {
+      "name": "p4a-release",
+      "configurePreset": "p4a-release"
     }
   ],
   "testPresets": [
@@ -131,6 +150,13 @@
     {
       "name": "p2-release",
       "configurePreset": "p2-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "p4a-release",
+      "configurePreset": "p4a-release",
       "output": {
         "outputOnFailure": true
       }

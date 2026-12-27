@@ -16,6 +16,7 @@ endif()
 option(FIVE_BUILD_P0_TOOLS "Build P0 headless driver, benchmark and contrast tests" ON)
 option(FIVE_BUILD_P1_CORE "Build five_core/five_search P1 targets and tests" ON)
 option(FIVE_BUILD_P2_SERVICE "Build P2 service/protocol/classic MCTS/legacy adapter and tests" OFF)
+option(FIVE_BUILD_TRAINING_TOOLS "Build offline P4A training data generator (not a runtime dependency)" OFF)
 set(FIVE_BUILD_PRESET "custom" CACHE STRING "Preset name recorded in five.bench/1 metadata")
 
 set(FIVE_BIN_DIR "${CMAKE_BINARY_DIR}/bin")
@@ -383,5 +384,42 @@ if(FIVE_BUILD_P2_SERVICE)
     if(TEST protocol.server_session_schema)
       set_tests_properties(protocol.server_session_schema PROPERTIES TIMEOUT 60)
     endif()
+    if(TARGET five_server)
+      add_test(NAME p3.stdio_gateway
+        COMMAND "${FIVE_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/protocol/stdio-gateway-smoke.mjs"
+                "$<TARGET_FILE:five_server>")
+      set_tests_properties(p3.stdio_gateway PROPERTIES TIMEOUT 60)
+    endif()
   endif()
+endif()
+
+if(FIVE_BUILD_TRAINING_TOOLS)
+  if(NOT FIVE_BUILD_P1_CORE)
+    message(FATAL_ERROR "FIVE_BUILD_TRAINING_TOOLS=ON requires FIVE_BUILD_P1_CORE=ON")
+  endif()
+  # Offline P4A A1 teacher data generator. Depends on five_core/five_search
+  # only; it is not linked into five_service/five or any runtime target.
+  add_executable(five_train_gen tools/five_train_gen.cpp)
+  target_include_directories(five_train_gen PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_link_libraries(five_train_gen PRIVATE five_search five_core Threads::Threads)
+  if(FIVE_GIT_DIRTY STREQUAL "true")
+    set(_five_training_dirty 1)
+  else()
+    set(_five_training_dirty 0)
+  endif()
+  target_compile_definitions(five_train_gen PRIVATE
+    "FIVE_TRAIN_GIT_COMMIT=\"${FIVE_GIT_COMMIT}\""
+    "FIVE_TRAIN_GIT_DIRTY=${_five_training_dirty}")
+  if(MSVC)
+    target_compile_options(five_train_gen PRIVATE /W3 /utf-8)
+  else()
+    target_compile_options(five_train_gen PRIVATE -Wall -Wextra)
+  endif()
+  add_test(NAME training.train_gen_smoke
+    COMMAND five_train_gen --out "${CMAKE_BINARY_DIR}/train-smoke"
+            --games 1 --simulations 16 --seed 20261227
+            --created-at 2026-12-27T00:00:00Z)
+  set_tests_properties(training.train_gen_smoke PROPERTIES TIMEOUT 120)
 endif()
