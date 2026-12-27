@@ -23,6 +23,11 @@ const OUT_CSS_TS = join(ROOT, 'src', 'theme', 'theme-css.generated.ts');
 const OUT_BOOT = join(ROOT, 'public', 'theme-boot.js');
 const OUT_MANIFEST = join(OUT_THEME_DIR, 'manifest.json');
 const CHECK = process.argv.includes('--check');
+// In check mode without the untracked UX design source (e.g. a clean clone), verify internal
+// consistency using the committed copies in src/theme/themes as input. Normal sync always reads
+// the UX source; `--check` with the source present still detects design drift.
+const INPUT_DIR = existsSync(SOURCE_DIR) ? SOURCE_DIR : (CHECK && existsSync(OUT_THEME_DIR) ? OUT_THEME_DIR : SOURCE_DIR);
+const USING_COMMITTED_COPIES = INPUT_DIR !== SOURCE_DIR;
 
 function fail(message) {
   console.error('THEME_SYNC FAIL: ' + message);
@@ -138,8 +143,8 @@ function jsString(value) {
   return JSON.stringify(value);
 }
 
-if (!existsSync(SOURCE_DIR)) fail(`theme source dir not found: ${SOURCE_DIR}`);
-const schemaText = readFileSync(join(SOURCE_DIR, SCHEMA_FILE), 'utf8');
+if (!existsSync(INPUT_DIR)) fail(`theme source dir not found: ${SOURCE_DIR} (run with the UX design/themes directory present, or keep the committed copies in ${OUT_THEME_DIR})`);
+const schemaText = readFileSync(join(INPUT_DIR, SCHEMA_FILE), 'utf8');
 let schema;
 try { schema = JSON.parse(schemaText); } catch (err) { fail(`theme schema JSON invalid: ${String(err?.message ?? err)}`); }
 
@@ -149,7 +154,7 @@ const cssMaps = {};
 const seenIds = new Set();
 for (const id of THEME_IDS) {
   const rel = `${id}.theme.v1.json`;
-  const src = join(SOURCE_DIR, rel);
+  const src = join(INPUT_DIR, rel);
   if (!existsSync(src)) fail(`missing theme: ${rel}`);
   const text = readFileSync(src, 'utf8');
   let theme;
@@ -250,7 +255,7 @@ const bootJs = [
 const expectedFiles = new Map();
 for (const id of THEME_IDS) {
   const rel = `${id}.theme.v1.json`;
-  expectedFiles.set(join(OUT_THEME_DIR, rel), readFileSync(join(SOURCE_DIR, rel), 'utf8'));
+  expectedFiles.set(join(OUT_THEME_DIR, rel), readFileSync(join(INPUT_DIR, rel), 'utf8'));
 }
 expectedFiles.set(join(OUT_THEME_DIR, SCHEMA_FILE), schemaText);
 expectedFiles.set(OUT_MANIFEST, JSON.stringify(manifest, null, 2) + '\n');
@@ -270,7 +275,7 @@ if (CHECK) {
     console.error('Run `npm run sync:themes` and review the generated diff.');
     process.exit(1);
   }
-  console.log(`THEME_CHECK PASS themes=${entries.map((e) => e.themeId).join(',')} default=${DEFAULT_THEME_ID} source=${SOURCE_DIR}`);
+  console.log(`THEME_CHECK PASS themes=${entries.map((e) => e.themeId).join(',')} default=${DEFAULT_THEME_ID} source=${USING_COMMITTED_COPIES ? 'committed-copies (design source absent)' : SOURCE_DIR}`);
 } else {
   mkdirSync(OUT_THEME_DIR, { recursive: true });
   mkdirSync(dirname(OUT_BOOT), { recursive: true });
