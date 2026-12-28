@@ -1,0 +1,3 @@
+# Keep canonical protocol schema/fixtures LF on every platform so the
+# frontend's schema SHA-256 checks remain stable under core.autocrlf=true.
+* text=auto eol=lf
