@@ -1,0 +1,224 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 820" width="1280" height="820" role="img" aria-label="five P3 状态机 v0.2：按协议 v1 schema 1.0.1 的 human_turn / ai_turn / ai_thinking / game_over 流转与取消、错误、悔棋、提示、重连语义">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8A7B66"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4E7A56"/>
+    </marker>
+    <filter id="soft" x="-10%" y="-20%" width="120%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#4A3414" flood-opacity="0.10"/>
+    </filter>
+    <style>
+      .serif { font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif; }
+      .sans { font-family: "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif; }
+      .mono { font-family: "JetBrains Mono", "Cascadia Mono", Consolas, "Microsoft YaHei", monospace; }
+      .kicker { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; letter-spacing: 2px; fill: #B23A2C; }
+      .title { font-family: "Noto Serif SC", "SimSun", serif; font-size: 28px; font-weight: 900; fill: #2B2520; }
+      .subtitle { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 12px; fill: #7A6E5E; }
+      .meta { font-family: "JetBrains Mono", Consolas, monospace; font-size: 10.5px; fill: #A29682; }
+      .box-title { font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; font-size: 13px; font-weight: 700; fill: #2B2520; }
+      .box-sub { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: #6B5F50; }
+      .box-note { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 10px; fill: #8B7E6B; }
+      .edge { fill: none; stroke: #8A7B66; stroke-width: 1.5; marker-end: url(#arrow); }
+      .edge-dash { fill: none; stroke: #B3A58F; stroke-width: 1.3; stroke-dasharray: 4 5; marker-end: url(#arrow); }
+      .edge-label { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 10px; fill: #7A6E5E; }
+      .lane { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 12px; font-weight: 700; fill: #2B2520; letter-spacing: 0.5px; }
+      .branch-title { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 11.5px; font-weight: 700; fill: #2B2520; }
+      .line { font-family: "JetBrains Mono", "Cascadia Mono", Consolas, "Microsoft YaHei", monospace; font-size: 11px; fill: #3F372E; }
+      .note { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: #7A6E5E; }
+      .note-ok { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: #4E7A56; }
+      .note-warn { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: #8B5A15; }
+      .note-bad { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: #A23A2C; }
+      .chip-txt { font-family: "JetBrains Mono", Consolas, monospace; font-size: 10px; font-weight: 700; }
+      .rule-line { font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: #5F5344; }
+    </style>
+  </defs>
+
+  <!-- page background -->
+  <rect x="0" y="0" width="1280" height="820" fill="#F6F0E4"/>
+  <rect x="0.5" y="0.5" width="1279" height="819" fill="none" stroke="#E3D8C5"/>
+
+  <!-- header -->
+  <text x="40" y="36" class="kicker">FIVE · P3 STATE MACHINE · v0.2</text>
+  <text x="40" y="72" class="title">协议 v1 驱动的对弈状态机</text>
+  <text x="40" y="96" class="subtitle">阶段由 state.phase 驱动；state_version 只在新快照时 +1；thinking / hint 不产生 state。UI 不本地判胜/判禁手/算悔棋步数，全部按服务端 state 与事件渲染。</text>
+  <text x="1240" y="36" text-anchor="end" class="meta">schema revision 1.0.1 · 2026-12-27 · 待评审</text>
+
+  <!-- ============ Row 1: main flow ============ -->
+  <!-- hello -->
+  <g filter="url(#soft)">
+    <rect x="40" y="130" width="92" height="74" rx="12" fill="#FAF6EE" stroke="#D8CDBC"/>
+  </g>
+  <text x="86" y="158" text-anchor="middle" class="box-title">hello</text>
+  <text x="86" y="177" text-anchor="middle" class="box-sub">协议 · 能力</text>
+  <text x="86" y="192" text-anchor="middle" class="box-note">limits · rules</text>
+
+  <!-- new_game -->
+  <g filter="url(#soft)">
+    <rect x="180" y="130" width="124" height="74" rx="12" fill="#FAF6EE" stroke="#D8CDBC"/>
+  </g>
+  <text x="242" y="158" text-anchor="middle" class="box-title">new_game</text>
+  <text x="242" y="177" text-anchor="middle" class="box-sub">新会话 · state@1</text>
+  <text x="242" y="192" text-anchor="middle" class="box-note">AI 先手 → ai_turn</text>
+
+  <!-- human_turn -->
+  <g filter="url(#soft)">
+    <rect x="352" y="130" width="156" height="74" rx="12" fill="#EFF6EF" stroke="#7FA088" stroke-width="1.6"/>
+    <rect x="352" y="130" width="6" height="74" rx="3" fill="#4E7A56"/>
+  </g>
+  <text x="434" y="158" text-anchor="middle" class="box-title">human_turn</text>
+  <text x="436" y="177" text-anchor="middle" class="box-sub">轮到你落子</text>
+  <text x="436" y="192" text-anchor="middle" class="box-note">可落子 / 提示 / 悔棋</text>
+
+  <!-- ai_turn -->
+  <g filter="url(#soft)">
+    <rect x="604" y="130" width="132" height="74" rx="12" fill="#FBF3E4" stroke="#C9A25A" stroke-width="1.6"/>
+    <rect x="604" y="130" width="6" height="74" rx="3" fill="#B7791F"/>
+  </g>
+  <text x="672" y="158" text-anchor="middle" class="box-title">ai_turn</text>
+  <text x="674" y="177" text-anchor="middle" class="box-sub">AI 待落子</text>
+  <text x="674" y="192" text-anchor="middle" class="box-note">phase=ai_turn</text>
+
+  <!-- ai_thinking -->
+  <g filter="url(#soft)">
+    <rect x="836" y="130" width="164" height="74" rx="12" fill="#FBF3E4" stroke="#C9A25A" stroke-width="1.6"/>
+    <rect x="836" y="130" width="6" height="74" rx="3" fill="#B7791F"/>
+  </g>
+  <text x="920" y="158" text-anchor="middle" class="box-title">ai_thinking</text>
+  <text x="922" y="177" text-anchor="middle" class="box-sub">AI 思考中</text>
+  <text x="922" y="192" text-anchor="middle" class="box-note">active_request_id</text>
+
+  <!-- edges row1 -->
+  <path d="M132,167 H174" class="edge"/>
+  <path d="M304,167 H346" class="edge"/>
+  <path d="M508,167 H598" class="edge"/>
+  <text x="480" y="116" text-anchor="middle" class="edge-label">make_move → move_made → state</text>
+  <path d="M736,167 H830" class="edge"/>
+  <text x="783" y="116" text-anchor="middle" class="edge-label">request_ai → state(ai_thinking)</text>
+
+  <!-- ============ Bus to ai_thinking outcomes ============ -->
+  <path d="M918,204 V226" fill="none" stroke="#B3A58F" stroke-width="1.3"/>
+  <path d="M185,226 H1115" fill="none" stroke="#B3A58F" stroke-width="1.3" stroke-dasharray="3 5"/>
+  <path d="M185,226 V242" class="edge" />
+  <path d="M495,226 V242" class="edge" />
+  <path d="M805,226 V242" class="edge" />
+  <path d="M1115,226 V242" class="edge" />
+  <!-- ============ Row 2: four outcome cards ============ -->
+  <!-- Card 1: completed -->
+  <g filter="url(#soft)">
+    <rect x="40" y="248" width="290" height="152" rx="14" fill="#FAF6EE" stroke="#D8CDBC"/>
+    <rect x="40" y="248" width="6" height="152" rx="3" fill="#4E7A56"/>
+  </g>
+  <rect x="56" y="262" width="92" height="22" rx="11" fill="rgba(78,122,86,0.12)" stroke="rgba(78,122,86,0.4)"/>
+  <text x="102" y="277" text-anchor="middle" class="chip-txt" fill="#3F6A48">completed</text>
+  <text x="158" y="277" class="branch-title">正常结束 / 预算耗尽</text>
+  <text x="56" y="306" class="line">search_finished → move_made → state</text>
+  <text x="56" y="326" class="line">→ human_turn 或 game_over</text>
+  <text x="56" y="348" class="note">stop_reason = time_limit /</text>
+  <text x="56" y="364" class="note">max_simulations / max_depth / deadline / terminal</text>
+  <text x="56" y="384" class="note-ok">预算耗尽不报错；AI 已落子</text>
+
+  <!-- Card 2: cancelled user -->
+  <g filter="url(#soft)">
+    <rect x="350" y="248" width="290" height="152" rx="14" fill="#FAF6EE" stroke="#D8CDBC"/>
+    <rect x="350" y="248" width="6" height="152" rx="3" fill="#B7791F"/>
+  </g>
+  <rect x="366" y="262" width="124" height="22" rx="11" fill="rgba(183,121,31,0.12)" stroke="rgba(183,121,31,0.4)"/>
+  <text x="428" y="277" text-anchor="middle" class="chip-txt" fill="#8B5A15">cancelled · user</text>
+  <text x="500" y="277" class="branch-title">用户取消</text>
+  <text x="366" y="306" class="line">cancel(req) → resp → search_finished</text>
+  <text x="366" y="326" class="line">→ state(ai_turn) · 不落子</text>
+  <text x="366" y="348" class="note">state_version +1；不自动重试</text>
+  <text x="366" y="364" class="note">进入暂停态：让 AI 继续走 / 悔棋</text>
+  <text x="366" y="384" class="note-warn">取消后 AI 尚未落子</text>
+
+  <!-- Card 3: error -->
+  <g filter="url(#soft)">
+    <rect x="660" y="248" width="290" height="152" rx="14" fill="#FAF6EE" stroke="#D8CDBC"/>
+    <rect x="660" y="248" width="6" height="152" rx="3" fill="#B23A2C"/>
+  </g>
+  <rect x="676" y="262" width="104" height="22" rx="11" fill="rgba(178,58,44,0.10)" stroke="rgba(178,58,44,0.35)"/>
+  <text x="728" y="277" text-anchor="middle" class="chip-txt" fill="#8E2A1F">outcome=error</text>
+  <text x="790" y="277" class="branch-title">AI 搜索失败</text>
+  <text x="676" y="306" class="line">search_finished(error{code,retryable})</text>
+  <text x="676" y="326" class="line">→ state(ai_turn) · 不落子</text>
+  <text x="676" y="348" class="note">进入暂停态：重试 / 悔棋 / 新对局</text>
+  <text x="676" y="364" class="note">不自动重试；retryable 仅影响入口</text>
+  <text x="676" y="384" class="note-bad">若未收到 state → get_state 对账</text>
+
+  <!-- Card 4: undo during thinking -->
+  <g filter="url(#soft)">
+    <rect x="970" y="248" width="290" height="152" rx="14" fill="#FAF6EE" stroke="#D8CDBC"/>
+    <rect x="970" y="248" width="6" height="152" rx="3" fill="#4E7A56"/>
+  </g>
+  <rect x="986" y="262" width="150" height="22" rx="11" fill="rgba(78,122,86,0.10)" stroke="rgba(78,122,86,0.35)"/>
+  <text x="1061" y="277" text-anchor="middle" class="chip-txt" fill="#3F6A48">undo · ai_thinking（O6）</text>
+  <text x="1146" y="277" class="branch-title">思考中悔棋</text>
+  <text x="986" y="306" class="line">search_finished(superseded)（响应前）</text>
+  <text x="986" y="326" class="line">→ undo resp {applied_plies, state}</text>
+  <text x="986" y="348" class="line">→ state(human_turn)，同版本去重</text>
+  <text x="986" y="364" class="note">思考中 applied_plies=1（撤回人类最近一手）</text>
+  <text x="986" y="384" class="note-ok">无迟到 AI 落子；回到你的回合</text>
+
+  <!-- ============ Row 3: paused & other transitions ============ -->
+  <text x="40" y="438" class="lane">暂停态 · 提示 · 终局 · 重连</text>
+
+  <!-- Card A: paused ai_turn -->
+  <g filter="url(#soft)">
+    <rect x="40" y="452" width="380" height="148" rx="14" fill="#FAF6EE" stroke="#D8CDBC"/>
+  </g>
+  <text x="56" y="478" class="branch-title">ai_turn · 暂停（取消 / 搜索失败之后）</text>
+  <text x="56" y="504" class="line">[让 AI 继续走] → request_ai → ai_thinking</text>
+  <text x="56" y="524" class="line">悔棋（G3 默认）→ 撤回人类最近一手 → human_turn</text>
+  <text x="56" y="544" class="line">新对局 → new_game → 新会话；旧搜索 superseded</text>
+  <text x="56" y="568" class="note">不自动重发 request_ai；重连后也按 state.phase 呈现暂停态</text>
+  <text x="56" y="586" class="note">提示不可用（不是人类回合）；取消后 state_version 已 +1</text>
+
+  <!-- Card B: hint / undo -->
+  <g filter="url(#soft)">
+    <rect x="440" y="452" width="380" height="148" rx="14" fill="#FAF6EE" stroke="#D8CDBC"/>
+  </g>
+  <text x="456" y="478" class="branch-title">human_turn · 提示 / 悔棋</text>
+  <text x="456" y="504" class="line">hint: request_hint → thinking*(hint) → search_finished</text>
+  <text x="456" y="524" class="line">→ 仍 human_turn；state_version 不变、不落子</text>
+  <text x="456" y="544" class="line">落子先 superseded 提示搜索（事件在响应前）</text>
+  <text x="456" y="568" class="line">undo: 默认撤人类最近一手及其后所有着法</text>
+  <text x="456" y="586" class="note">AI 已回应 applied_plies=2；AI 未回应=1；无人类着法 → no_human_move</text>
+
+  <!-- Card C: game over / reconnect -->
+  <g filter="url(#soft)">
+    <rect x="840" y="452" width="420" height="148" rx="14" fill="#FAF6EE" stroke="#D8CDBC"/>
+  </g>
+  <text x="856" y="478" class="branch-title">game_over · 重连</text>
+  <text x="856" y="504" class="line">state.result 权威；game_over 为同版本通知</text>
+  <text x="856" y="524" class="line">undo（可选 O6）→ result=null → human_turn</text>
+  <text x="856" y="544" class="line">断线 → 重连 → hello → get_state → 按 phase 恢复</text>
+  <text x="856" y="568" class="note">会话失效（session_not_found）→ 新对局；缓存记录仍可复盘</text>
+  <text x="856" y="586" class="note">AI 错误后补 state(ai_turn)（实现；文档未单列，UI 容忍）</text>
+
+  <!-- ============ Row 4: global constraints ============ -->
+  <text x="40" y="640" class="lane">全局约束</text>
+  <g filter="url(#soft)">
+    <rect x="40" y="654" width="360" height="108" rx="12" fill="#FDFAF3" stroke="#E0D5C3"/>
+    <rect x="420" y="654" width="380" height="108" rx="12" fill="#FDFAF3" stroke="#E0D5C3"/>
+    <rect x="820" y="654" width="440" height="108" rx="12" fill="#FDFAF3" stroke="#E0D5C3"/>
+  </g>
+  <text x="56" y="676" class="box-title" font-size="12">expected_version（G7）</text>
+  <text x="56" y="698" class="rule-line">make_move / undo 必填；其余搜索命令可选</text>
+  <text x="56" y="716" class="rule-line">始终使用最新已应用的 state_version</text>
+  <text x="56" y="734" class="rule-line">G7：search_finished 后先等对应 state 再发下一条</text>
+  <text x="436" y="676" class="box-title" font-size="12">state_version</text>
+  <text x="436" y="698" class="rule-line">new_game=1；AI 搜索开始/落子、取消、make_move</text>
+  <text x="436" y="716" class="rule-line">undo/players 变更 → +1；thinking/hint 不 +1</text>
+  <text x="436" y="734" class="rule-line">旧 session / 旧版本 / 过期 request_id 事件丢弃</text>
+  <text x="836" y="676" class="box-title" font-size="12">UI 边界</text>
+  <text x="836" y="698" class="rule-line">合法点/禁手点/胜因格/foul/result 全部来自 state / get_record</text>
+  <text x="836" y="716" class="rule-line">UI 不复制规则、不本地判胜/判禁手/算悔棋步数；analyze 未启用</text>
+  <text x="836" y="734" class="rule-line">capabilities 决定入口；未知字段/事件/code 容忍并降级</text>
+
+  <!-- footer -->
+  <line x1="40" y1="788" x2="1240" y2="788" stroke="#E3D8C5"/>
+  <text x="40" y="806" class="meta">来源：five/docs/p2-service-protocol/protocol-v1.md · schema revision 1.0.1（sha256 805bc128…fca634）· 说明 docs/design/five-p3-design-review-v0.2.md</text>
+  <text x="1240" y="806" text-anchor="end" class="meta">v0.2 · 2026-12-27</text>
+</svg>

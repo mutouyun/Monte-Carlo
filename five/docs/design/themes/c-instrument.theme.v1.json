@@ -1,0 +1,326 @@
+{
+  "$schema": "./theme.v1.schema.json",
+  "contract": "five.theme/v1",
+  "schema_version": 1,
+  "theme_id": "c-instrument",
+  "version": "1.1.0",
+  "name": "玄夜 Instrument",
+  "name_en": "Nocturne Instrument",
+  "preferred_scheme": "dark",
+  "status": "builtin",
+  "tags": ["dark", "ink-blue", "cyan", "brass", "analytical"],
+  "description": "墨蓝 / 炭黑底的仪器台皮肤；青色数据 + 黄铜胜利色，棋盘为深墨石板，黑子使用青色轮廓光。",
+  "tokens": {
+    "color": {
+      "bg": {
+        "app": {
+          "base": "#0C1118",
+          "glowTop": "rgba(76, 140, 180, 0.20)",
+          "glowBottom": "rgba(232, 179, 92, 0.10)",
+          "gradientStart": "#0C1118",
+          "gradientEnd": "#080B10"
+        },
+        "titlebar": "rgba(10, 14, 20, 0.84)"
+      },
+      "surface": {
+        "panel": "#121A24",
+        "panelTop": "rgba(20, 29, 40, 0.90)",
+        "panelBottom": "rgba(14, 21, 30, 0.86)",
+        "raised": "#1A2430",
+        "input": "rgba(255, 255, 255, 0.04)",
+        "scrim": "rgba(3, 6, 10, 0.62)"
+      },
+      "text": {
+        "primary": "#E9F0F7",
+        "secondary": "#8595A8",
+        "muted": "#5E6D80",
+        "onAccent": "#062029"
+      },
+      "border": {
+        "subtle": "rgba(150, 185, 220, 0.13)",
+        "strong": "rgba(150, 185, 220, 0.26)",
+        "dashed": "rgba(150, 185, 220, 0.18)"
+      },
+      "accent": {
+        "primary": "#6FD3E8",
+        "hover": "#8FE3F2",
+        "soft": "rgba(111, 211, 232, 0.10)",
+        "border": "rgba(111, 211, 232, 0.34)"
+      },
+      "state": {
+        "ok": "#5DD39E",
+        "okSoft": "rgba(93, 211, 158, 0.10)",
+        "warning": "#E8B35C",
+        "warningSoft": "rgba(232, 179, 92, 0.08)",
+        "warningBorder": "rgba(232, 179, 92, 0.30)",
+        "warningText": "#F2D7A6",
+        "danger": "#FF8577",
+        "info": "#9FB3C8",
+        "infoSoft": "rgba(159, 179, 200, 0.08)"
+      },
+      "rowCurrent": "rgba(111, 211, 232, 0.08)",
+      "selection": "rgba(111, 211, 232, 0.16)"
+    },
+    "font": {
+      "families": {
+        "display": "\"Noto Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif",
+        "ui": "\"Noto Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif",
+        "mono": "\"JetBrains Mono\", \"Cascadia Mono\", Consolas, \"Courier New\", monospace"
+      },
+      "scale": {
+        "display": { "sizePx": 27, "lineHeight": 1.25, "weight": 700, "family": "ui", "letterSpacing": "0.01em" },
+        "title": { "sizePx": 22, "lineHeight": 1.27, "weight": 700, "family": "ui", "letterSpacing": "0.02em" },
+        "heading": { "sizePx": 16, "lineHeight": 1.5, "weight": 600, "family": "ui", "letterSpacing": "0.02em" },
+        "body": { "sizePx": 13, "lineHeight": 1.65, "weight": 400, "family": "ui", "letterSpacing": "0" },
+        "small": { "sizePx": 12, "lineHeight": 1.6, "weight": 400, "family": "ui", "letterSpacing": "0" },
+        "micro": { "sizePx": 10, "lineHeight": 1.5, "weight": 600, "family": "mono", "letterSpacing": "0.18em" },
+        "data": { "sizePx": 18, "lineHeight": 1.25, "weight": 600, "family": "mono", "letterSpacing": "0" },
+        "dataSmall": { "sizePx": 10.5, "lineHeight": 1.45, "weight": 500, "family": "mono", "letterSpacing": "0.04em" }
+      },
+      "numericVariant": "tabular-nums"
+    },
+    "spacing": {
+      "unit": 4,
+      "scale": [0, 4, 8, 12, 16, 20, 24, 32, 40, 48],
+      "titlebarHeight": 56,
+      "workspaceGap": 24,
+      "workspaceGapCompact": 18,
+      "sidebarWidth": 384,
+      "sidebarWidthCompact": 330,
+      "workspacePadding": { "top": 20, "right": 26, "bottom": 18, "left": 26 },
+      "cardPaddingX": 16,
+      "cardPaddingY": 16,
+      "sidebarGap": 12,
+      "controlHeight": { "sm": 30, "md": 34, "lg": 40 }
+    },
+    "radius": {
+      "xs": 4,
+      "sm": 6,
+      "md": 8,
+      "lg": 14,
+      "xl": 16,
+      "boardFrame": 20,
+      "boardCanvas": 11,
+      "pill": 999
+    },
+    "shadow": {
+      "flat": "none",
+      "raised": "0 24px 44px -30px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.04)",
+      "overlay": "0 40px 90px -30px rgba(0,0,0,0.90), 0 0 80px -44px rgba(111,211,232,0.40)",
+      "board": "0 40px 80px -36px rgba(0,0,0,0.92), 0 0 64px -26px rgba(111,211,232,0.35), inset 0 1px 0 rgba(255,255,255,0.08)"
+    },
+    "motion": {
+      "durationMs": { "instant": 80, "fast": 160, "base": 220, "emphasis": 420, "thinkingPulse": 1400 },
+      "easing": { "standard": [0.2, 0.7, 0.2, 1], "decelerate": [0.16, 1, 0.3, 1] },
+      "reducedMotion": "collapse"
+    },
+    "focus": {
+      "ringColor": "#6FD3E8",
+      "haloColor": "#061018",
+      "widthPx": 2,
+      "offsetPx": 2,
+      "style": "solid"
+    },
+    "background": {
+      "pattern": "blueprint-grid",
+      "patternToken": "blueprint-lines",
+      "opacity": 0.8,
+      "asset": null,
+      "fallback": "plain ink-blue linear gradient"
+    },
+    "board": {
+      "margin": 0.088,
+      "material": "ink-slate",
+      "texture": {
+        "type": "slate",
+        "generator": "slate-noise-v1",
+        "seed": 7,
+        "asset": null,
+        "fallback": "dark radial slate gradient only"
+      },
+      "wood": {
+        "base": "#101923",
+        "highlight": "#223244",
+        "shadow": "#0A1018",
+        "lightAt": [0.34, 0.2],
+        "grainDark": "rgba(3, 7, 12, 0.40)",
+        "grainLight": "rgba(90, 150, 195, 0.06)",
+        "vignette": "rgba(0, 0, 0, 0.46)"
+      },
+      "frame": {
+        "background": "linear-gradient(145deg, #1D2836 0%, #0B1118 55%, #070B10 100%)",
+        "borderColor": "rgba(130, 185, 225, 0.22)",
+        "inlayColor": "rgba(232, 179, 92, 0.22)",
+        "paddingPx": 12,
+        "radiusPx": 20,
+        "canvasRadiusPx": 11,
+        "shadow": "0 40px 80px -36px rgba(0,0,0,0.92), 0 0 64px -26px rgba(111,211,232,0.35), inset 0 1px 0 rgba(255,255,255,0.08)"
+      },
+      "grid": { "color": "rgba(158, 196, 228, 0.34)", "width": 0.022, "outerBold": true },
+      "stars": { "color": "rgba(226, 184, 110, 0.82)", "radius": 0.08 },
+      "coordinates": {
+        "color": "rgba(138, 165, 190, 0.85)",
+        "font": "\"JetBrains Mono\", Consolas, monospace",
+        "weight": 500,
+        "scale": 0.33
+      },
+      "stones": {
+        "radius": 0.455,
+        "black": {
+          "highlight": "#7A8EA6",
+          "mid": "#222D3A",
+          "low": "#06090D",
+          "rim": "rgba(160, 208, 238, 0.50)",
+          "edgeLight": "rgba(140, 220, 245, 0.72)"
+        },
+        "white": {
+          "highlight": "#FFFFFF",
+          "mid": "#EEF5FC",
+          "low": "#B4C5D6",
+          "stroke": "rgba(255, 255, 255, 0.25)"
+        }
+      },
+      "shadow": { "color": "rgba(0, 0, 0, 0.62)", "blur": 0.20, "dy": 0.09 },
+      "lastMove": { "color": "#F0B24A", "ring": "rgba(10, 16, 24, 0.85)", "radius": 0.08 },
+      "candidates": {
+        "color": "#6FD3E8",
+        "soft": "rgba(111, 211, 232, 0.60)",
+        "fillStrong": "rgba(111, 211, 232, 0.12)",
+        "text": "#9FE9F5",
+        "softText": "#7FC4D6"
+      },
+      "hint": { "color": "#C9A7FF", "halo": "rgba(6, 16, 24, 0.85)" },
+      "win": { "color": "#F0B24A", "glow": "rgba(240, 178, 74, 0.45)", "ring": "#F0B24A" },
+      "foul": { "color": "#FF8577", "halo": "rgba(6, 16, 24, 0.85)" },
+      "numbers": {
+        "font": "\"JetBrains Mono\", Consolas, monospace",
+        "onBlack": "#E7F1FA",
+        "onWhite": "#16212C"
+      }
+    },
+    "components": {
+      "titlebar": { "background": "rgba(10, 14, 20, 0.84)", "borderBottom": "rgba(150, 185, 220, 0.10)", "backdropBlurPx": 14 },
+      "brandMark": {
+        "glyph": "5",
+        "background": "linear-gradient(145deg, #1D2C3C, #0B1119)",
+        "color": "#9FE9F5",
+        "radiusPx": 9,
+        "borderColor": "rgba(111, 211, 232, 0.38)",
+        "fontSizePx": 17,
+        "fontFamilyRole": "mono"
+      },
+      "brandWord": { "color": "#E9F0F7", "fontFamilyRole": "mono", "fontSizePx": 16, "letterSpacing": "0.24em" },
+      "brandTag": { "color": "#7C8DA0", "background": "transparent", "borderLeft": "1px solid rgba(150, 185, 220, 0.16)", "fontSizePx": 10 },
+      "nav": {
+        "itemColor": "#74879B",
+        "itemActiveColor": "#E9F0F7",
+        "activeBackground": "transparent",
+        "activeIndicatorColor": "#6FD3E8",
+        "containerBackground": "transparent",
+        "radiusPx": 0,
+        "indicatorHeightPx": 2
+      },
+      "card": {
+        "background": "linear-gradient(180deg, rgba(20,29,40,0.90), rgba(14,21,30,0.86))",
+        "alternateBackground": "rgba(255, 255, 255, 0.025)",
+        "borderColor": "rgba(140, 180, 220, 0.11)",
+        "radiusPx": 14,
+        "shadow": "0 24px 44px -30px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.04)",
+        "paddingY": 16,
+        "paddingX": 16
+      },
+      "status": {
+        "titleFontRole": "ui",
+        "titleSizePx": 27,
+        "titleColor": "#EEF5FC",
+        "subColor": "#8DA0B4",
+        "badgeBackground": "rgba(111, 211, 232, 0.08)",
+        "badgeColor": "#9FE9F5",
+        "badgeBorder": "rgba(111, 211, 232, 0.28)"
+      },
+      "chip": { "background": "rgba(255, 255, 255, 0.03)", "borderColor": "rgba(150, 185, 220, 0.14)", "color": "#8DA0B4", "radiusPx": 7 },
+      "button": {
+        "radiusPx": 8,
+        "heightPx": 40,
+        "primaryBackground": "linear-gradient(180deg, #7AD9ED, #4FB3CE)",
+        "primaryColor": "#062029",
+        "primaryShadow": "0 10px 24px -12px rgba(79,179,206,0.70), inset 0 1px 0 rgba(255,255,255,0.30)",
+        "accentBackground": "rgba(111, 211, 232, 0.10)",
+        "accentBorder": "rgba(111, 211, 232, 0.34)",
+        "accentColor": "#9FE9F5",
+        "secondaryBackground": "rgba(255, 255, 255, 0.03)",
+        "secondaryBorder": "rgba(150, 185, 220, 0.18)",
+        "secondaryColor": "#C7D5E4",
+        "ghostColor": "#8595A8"
+      },
+      "result": {
+        "background": "linear-gradient(135deg, rgba(38, 32, 21, 0.88), rgba(21, 25, 29, 0.90))",
+        "borderColor": "rgba(232, 179, 92, 0.32)",
+        "sealBackground": "rgba(232, 179, 92, 0.08)",
+        "sealColor": "#F2C57A",
+        "sealBorder": "rgba(232, 179, 92, 0.60)",
+        "sealRadiusPx": 8
+      },
+      "input": { "background": "rgba(255, 255, 255, 0.04)", "borderColor": "rgba(150, 185, 220, 0.16)", "color": "#DCE7F1", "radiusPx": 7, "heightPx": 36 },
+      "dialog": {
+        "background": "linear-gradient(180deg, #131B25, #0D131B)",
+        "borderColor": "rgba(140, 180, 220, 0.16)",
+        "radiusPx": 16,
+        "overlayColor": "rgba(3, 6, 10, 0.62)",
+        "shadow": "0 40px 90px -30px rgba(0,0,0,0.90), 0 0 80px -44px rgba(111,211,232,0.40)",
+        "settingsTabsBackground": "rgba(255, 255, 255, 0.02)"
+      },
+      "moves": {
+        "currentBackground": "rgba(111, 211, 232, 0.07)",
+        "currentBarColor": "#6FD3E8",
+        "plyColor": "#8595A8",
+        "coordColor": "#DCE7F1",
+        "nextBorderColor": "rgba(150, 185, 220, 0.18)"
+      },
+      "switch": { "trackBackground": "rgba(150, 185, 220, 0.20)", "checkedBackground": "#3E9BB8", "knobColor": "#E9F0F7" },
+      "tag": { "background": "transparent", "color": "#8595A8", "borderColor": "rgba(150, 185, 220, 0.16)", "radiusPx": 999 }
+    }
+  },
+  "assets": {
+    "textures": [],
+    "fonts": [
+      {
+        "role": "display",
+        "family": "Noto Sans SC",
+        "fallbacks": ["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "system-ui", "sans-serif"],
+        "source": "system",
+        "files": [],
+        "weights": [600, 700],
+        "license": "OFL-1.1",
+        "bundle": { "candidate": false, "note": "系统回退" }
+      },
+      {
+        "role": "ui",
+        "family": "Noto Sans SC",
+        "fallbacks": ["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "system-ui", "sans-serif"],
+        "source": "system",
+        "files": [],
+        "weights": [400, 500, 600, 700],
+        "license": "OFL-1.1",
+        "bundle": { "candidate": false, "note": "系统回退" }
+      },
+      {
+        "role": "mono",
+        "family": "JetBrains Mono",
+        "fallbacks": ["Cascadia Mono", "Consolas", "Courier New", "monospace"],
+        "source": "system",
+        "files": [],
+        "weights": [500, 600, 700],
+        "license": "OFL-1.1",
+        "bundle": { "candidate": false, "note": "缺失时使用 Consolas/Cascadia Mono" }
+      }
+    ]
+  },
+  "fallbacks": {
+    "missingFont": "Use the role's fallbacks in order; if none exists use system sans-serif.",
+    "missingTexture": "Render the procedural gradient/grid only without grain; never block rendering or gameplay.",
+    "missingAsset": "Ignore the optional asset and use token values; log once in dev build only.",
+    "missingTheme": "Fall back to default theme a-ink; ignore unknown tokens/fields.",
+    "reducedMotion": "Collapse movement/highlight animations to instant state changes; keep state text, markers and focus unchanged."
+  }
+}

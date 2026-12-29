@@ -1,0 +1,335 @@
+{
+  "$schema": "./theme.v1.schema.json",
+  "contract": "five.theme/v1",
+  "schema_version": 1,
+  "theme_id": "a-ink",
+  "version": "1.1.0",
+  "name": "墨韵 Kaya",
+  "name_en": "Ink & Kaya",
+  "preferred_scheme": "light",
+  "status": "builtin",
+  "tags": ["warm", "wood", "serif", "classic", "recommended-default"],
+  "description": "暖木棋盘 + 宣纸底 + 朱砂印章强调。宋体标题、无衬线正文、等宽数字；长时段舒适，适合作为默认皮肤。",
+  "tokens": {
+    "color": {
+      "bg": {
+        "app": {
+          "base": "#F2ECDF",
+          "glowTop": "#FBF7EE",
+          "glowBottom": "#E3D6BF",
+          "gradientStart": "#F2ECDF",
+          "gradientEnd": "#EAE2D2"
+        },
+        "titlebar": "rgba(250, 246, 238, 0.88)"
+      },
+      "surface": {
+        "panel": "#FAF6EE",
+        "panelTop": "rgba(253, 250, 244, 0.95)",
+        "panelBottom": "rgba(250, 246, 238, 0.88)",
+        "raised": "#FDFBF6",
+        "input": "#FFFDF8",
+        "scrim": "rgba(43, 32, 20, 0.38)"
+      },
+      "text": {
+        "primary": "#2B2520",
+        "secondary": "#746858",
+        "muted": "#A29682",
+        "onAccent": "#FDF6EA"
+      },
+      "border": {
+        "subtle": "rgba(94, 72, 44, 0.16)",
+        "strong": "rgba(94, 72, 44, 0.28)",
+        "dashed": "rgba(94, 72, 44, 0.24)"
+      },
+      "accent": {
+        "primary": "#B23A2C",
+        "hover": "#962D21",
+        "soft": "rgba(178, 58, 44, 0.09)",
+        "border": "rgba(178, 58, 44, 0.28)"
+      },
+      "state": {
+        "ok": "#4E7A56",
+        "okSoft": "rgba(78, 122, 86, 0.10)",
+        "warning": "#B7791F",
+        "warningSoft": "rgba(183, 121, 31, 0.10)",
+        "warningBorder": "rgba(183, 121, 31, 0.32)",
+        "warningText": "#7A5318",
+        "danger": "#B23A2C",
+        "info": "#5C6B7A",
+        "infoSoft": "rgba(92, 107, 122, 0.08)"
+      },
+      "rowCurrent": "rgba(178, 58, 44, 0.08)",
+      "selection": "rgba(178, 58, 44, 0.14)"
+    },
+    "font": {
+      "families": {
+        "display": "\"Noto Serif SC\", \"Source Han Serif SC\", \"Songti SC\", \"SimSun\", serif",
+        "ui": "\"Noto Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif",
+        "mono": "\"JetBrains Mono\", \"Cascadia Mono\", Consolas, \"Courier New\", monospace"
+      },
+      "scale": {
+        "display": { "sizePx": 30, "lineHeight": 1.15, "weight": 900, "family": "display", "letterSpacing": "0.01em" },
+        "title": { "sizePx": 24, "lineHeight": 1.25, "weight": 700, "family": "display", "letterSpacing": "0.01em" },
+        "heading": { "sizePx": 16, "lineHeight": 1.5, "weight": 700, "family": "ui", "letterSpacing": "0.02em" },
+        "body": { "sizePx": 13, "lineHeight": 1.65, "weight": 400, "family": "ui", "letterSpacing": "0" },
+        "small": { "sizePx": 12, "lineHeight": 1.6, "weight": 400, "family": "ui", "letterSpacing": "0" },
+        "micro": { "sizePx": 11, "lineHeight": 1.5, "weight": 600, "family": "ui", "letterSpacing": "0.18em" },
+        "data": { "sizePx": 19, "lineHeight": 1.25, "weight": 600, "family": "mono", "letterSpacing": "-0.02em" },
+        "dataSmall": { "sizePx": 11, "lineHeight": 1.45, "weight": 500, "family": "mono", "letterSpacing": "0" }
+      },
+      "numericVariant": "tabular-nums"
+    },
+    "spacing": {
+      "unit": 4,
+      "scale": [0, 4, 8, 12, 16, 20, 24, 32, 40, 48],
+      "titlebarHeight": 56,
+      "workspaceGap": 26,
+      "workspaceGapCompact": 18,
+      "sidebarWidth": 372,
+      "sidebarWidthCompact": 330,
+      "workspacePadding": { "top": 20, "right": 26, "bottom": 18, "left": 26 },
+      "cardPaddingX": 16,
+      "cardPaddingY": 15,
+      "sidebarGap": 12,
+      "controlHeight": { "sm": 30, "md": 34, "lg": 40 }
+    },
+    "radius": {
+      "xs": 4,
+      "sm": 8,
+      "md": 10,
+      "lg": 14,
+      "xl": 18,
+      "boardFrame": 22,
+      "boardCanvas": 12,
+      "pill": 999
+    },
+    "shadow": {
+      "flat": "none",
+      "raised": "0 1px 0 rgba(255,255,255,0.8) inset, 0 10px 24px -20px rgba(70,48,22,0.40)",
+      "overlay": "0 40px 90px -30px rgba(30,20,8,0.60)",
+      "board": "0 34px 60px -34px rgba(48,30,12,0.78), 0 10px 22px -16px rgba(48,30,12,0.50)"
+    },
+    "motion": {
+      "durationMs": { "instant": 80, "fast": 160, "base": 220, "emphasis": 420, "thinkingPulse": 1400 },
+      "easing": { "standard": [0.2, 0.7, 0.2, 1], "decelerate": [0.16, 1, 0.3, 1] },
+      "reducedMotion": "collapse"
+    },
+    "focus": {
+      "ringColor": "#B23A2C",
+      "haloColor": "#FFF8EC",
+      "widthPx": 2,
+      "offsetPx": 2,
+      "style": "solid"
+    },
+    "background": {
+      "pattern": "paper-grain",
+      "patternToken": "inline-svg-noise",
+      "opacity": 0.5,
+      "asset": null,
+      "fallback": "plain linear-gradient"
+    },
+    "board": {
+      "margin": 0.086,
+      "material": "kaya-wood",
+      "texture": {
+        "type": "wood",
+        "generator": "wood-grain-v1",
+        "seed": 20261227,
+        "asset": null,
+        "fallback": "radial wood gradient only"
+      },
+      "wood": {
+        "base": "#D9AE70",
+        "highlight": "#EED1A0",
+        "shadow": "#CF9C55",
+        "lightAt": [0.32, 0.2],
+        "grainDark": "rgba(102, 64, 24, 0.085)",
+        "grainLight": "rgba(255, 244, 218, 0.10)",
+        "vignette": "rgba(74, 42, 10, 0.20)"
+      },
+      "frame": {
+        "background": "linear-gradient(145deg, #5A4130 0%, #3B2A1D 40%, #2A1C12 100%)",
+        "borderColor": "transparent",
+        "inlayColor": "rgba(226, 186, 120, 0.32)",
+        "paddingPx": 11,
+        "radiusPx": 22,
+        "canvasRadiusPx": 12,
+        "shadow": "0 1px 0 rgba(255,235,205,0.22) inset, 0 34px 60px -34px rgba(48,30,12,0.78), 0 10px 22px -16px rgba(48,30,12,0.50)"
+      },
+      "grid": { "color": "rgba(74, 52, 26, 0.64)", "width": 0.024, "outerBold": true },
+      "stars": { "color": "rgba(66, 44, 20, 0.86)", "radius": 0.085 },
+      "coordinates": {
+        "color": "rgba(96, 68, 36, 0.88)",
+        "font": "\"Noto Sans SC\", \"Microsoft YaHei\", sans-serif",
+        "weight": 500,
+        "scale": 0.36
+      },
+      "stones": {
+        "radius": 0.455,
+        "black": {
+          "highlight": "#706A61",
+          "mid": "#2A2622",
+          "low": "#0C0B09",
+          "rim": "rgba(255, 255, 255, 0.10)",
+          "edgeLight": null
+        },
+        "white": {
+          "highlight": "#FFFFFF",
+          "mid": "#F5F0E6",
+          "low": "#C9BFAE",
+          "stroke": "rgba(62, 46, 28, 0.72)"
+        }
+      },
+      "shadow": { "color": "rgba(58, 36, 12, 0.42)", "blur": 0.16, "dy": 0.08 },
+      "lastMove": { "color": "#BE3F2E", "ring": "rgba(255, 247, 232, 0.85)", "radius": 0.085 },
+      "candidates": {
+        "color": "#A53426",
+        "soft": "#8A4A3A",
+        "fillStrong": "rgba(178, 58, 44, 0.16)",
+        "text": "#7A2418",
+        "softText": "#6B3527"
+      },
+      "hint": { "color": "#1F6B70", "halo": "rgba(255, 247, 232, 0.90)" },
+      "win": { "color": "#B2301F", "glow": "rgba(217, 65, 43, 0.45)", "ring": "#B2301F" },
+      "foul": { "color": "#8E2A1F", "halo": "rgba(255, 247, 232, 0.90)" },
+      "numbers": {
+        "font": "\"JetBrains Mono\", Consolas, monospace",
+        "onBlack": "#F4E9D4",
+        "onWhite": "#3A2E20"
+      }
+    },
+    "components": {
+      "titlebar": {
+        "background": "linear-gradient(180deg, rgba(252,248,241,0.94), rgba(247,242,233,0.82))",
+        "borderBottom": "rgba(94, 72, 44, 0.16)",
+        "backdropBlurPx": 12
+      },
+      "brandMark": {
+        "glyph": "五",
+        "background": "linear-gradient(145deg, #C24837, #9B2F23)",
+        "color": "#FBF1E2",
+        "radiusPx": 7,
+        "borderColor": "rgba(255, 230, 200, 0.28)",
+        "fontSizePx": 20,
+        "fontFamilyRole": "serif"
+      },
+      "brandWord": { "color": "#2B2520", "fontFamilyRole": "serif", "fontSizePx": 23, "letterSpacing": "0.02em" },
+      "brandTag": {
+        "color": "#746858",
+        "background": "transparent",
+        "borderLeft": "1px solid rgba(94, 72, 44, 0.16)",
+        "fontSizePx": 11
+      },
+      "nav": {
+        "itemColor": "#746858",
+        "itemActiveColor": "#2B2520",
+        "activeBackground": "transparent",
+        "activeIndicatorColor": "#B23A2C",
+        "containerBackground": "transparent",
+        "radiusPx": 999,
+        "indicatorHeightPx": 2
+      },
+      "card": {
+        "background": "linear-gradient(180deg, rgba(253,250,244,0.95), rgba(250,246,238,0.88))",
+        "alternateBackground": "rgba(253, 250, 244, 0.94)",
+        "borderColor": "rgba(94, 72, 44, 0.13)",
+        "radiusPx": 14,
+        "shadow": "0 1px 0 rgba(255,255,255,0.8) inset, 0 10px 24px -20px rgba(70,48,22,0.40)",
+        "paddingY": 15,
+        "paddingX": 16
+      },
+      "status": {
+        "titleFontRole": "serif",
+        "titleSizePx": 30,
+        "titleColor": "#2B2520",
+        "subColor": "#746858",
+        "badgeBackground": "rgba(178, 58, 44, 0.09)",
+        "badgeColor": "#B23A2C",
+        "badgeBorder": "rgba(178, 58, 44, 0.20)"
+      },
+      "chip": { "background": "rgba(255, 252, 245, 0.60)", "borderColor": "rgba(94, 72, 44, 0.16)", "color": "#746858", "radiusPx": 999 },
+      "button": {
+        "radiusPx": 10,
+        "heightPx": 40,
+        "primaryBackground": "linear-gradient(180deg, #BD4335, #A23428)",
+        "primaryColor": "#FDF6EA",
+        "primaryShadow": "0 8px 18px -10px rgba(150,45,32,0.70), inset 0 1px 0 rgba(255,255,255,0.15)",
+        "accentBackground": "rgba(178, 58, 44, 0.09)",
+        "accentBorder": "rgba(178, 58, 44, 0.28)",
+        "accentColor": "#B23A2C",
+        "secondaryBackground": "rgba(255, 252, 246, 0.50)",
+        "secondaryBorder": "rgba(94, 72, 44, 0.24)",
+        "secondaryColor": "#2B2520",
+        "ghostColor": "#746858"
+      },
+      "result": {
+        "background": "linear-gradient(135deg, #FBF6EC, #F4E9D6)",
+        "borderColor": "rgba(178, 58, 44, 0.22)",
+        "sealBackground": "transparent",
+        "sealColor": "#B23A2C",
+        "sealBorder": "#B23A2C",
+        "sealRadiusPx": 6
+      },
+      "input": { "background": "#FFFDF8", "borderColor": "rgba(94, 72, 44, 0.24)", "color": "#2B2520", "radiusPx": 9, "heightPx": 36 },
+      "dialog": {
+        "background": "linear-gradient(180deg, #FCF9F2, #F7F1E6)",
+        "borderColor": "rgba(94, 72, 44, 0.20)",
+        "radiusPx": 18,
+        "overlayColor": "rgba(43, 32, 20, 0.38)",
+        "shadow": "0 40px 90px -30px rgba(30,20,8,0.60)",
+        "settingsTabsBackground": "rgba(94, 72, 44, 0.035)"
+      },
+      "moves": {
+        "currentBackground": "rgba(178, 58, 44, 0.08)",
+        "currentBarColor": "#B23A2C",
+        "plyColor": "#746858",
+        "coordColor": "#2B2520",
+        "nextBorderColor": "rgba(94, 72, 44, 0.24)"
+      },
+      "switch": { "trackBackground": "rgba(94, 72, 44, 0.20)", "checkedBackground": "#B23A2C", "knobColor": "#FFFDF8" },
+      "tag": { "background": "transparent", "color": "#746858", "borderColor": "rgba(94, 72, 44, 0.16)", "radiusPx": 999 }
+    }
+  },
+  "assets": {
+    "textures": [],
+    "fonts": [
+      {
+        "role": "display",
+        "family": "Noto Serif SC",
+        "fallbacks": ["Source Han Serif SC", "Songti SC", "SimSun", "serif"],
+        "source": "system",
+        "files": [],
+        "weights": [700, 900],
+        "license": "OFL-1.1",
+        "bundle": { "candidate": true, "note": "P3b 可内置常用字子集；未内置时按 fallbacks 回退" }
+      },
+      {
+        "role": "ui",
+        "family": "Noto Sans SC",
+        "fallbacks": ["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "system-ui", "sans-serif"],
+        "source": "system",
+        "files": [],
+        "weights": [400, 500, 600, 700],
+        "license": "OFL-1.1",
+        "bundle": { "candidate": false, "note": "Windows 上优先使用微软雅黑回退" }
+      },
+      {
+        "role": "mono",
+        "family": "JetBrains Mono",
+        "fallbacks": ["Cascadia Mono", "Consolas", "Courier New", "monospace"],
+        "source": "system",
+        "files": [],
+        "weights": [500, 600, 700],
+        "license": "OFL-1.1",
+        "bundle": { "candidate": false, "note": "缺失时使用 Consolas/Cascadia Mono" }
+      }
+    ]
+  },
+  "fallbacks": {
+    "missingFont": "Use the role's fallbacks in order; if none exists use system sans-serif.",
+    "missingTexture": "Render the procedural gradient/grid only without grain; never block rendering or gameplay.",
+    "missingAsset": "Ignore the optional asset and use token values; log once in dev build only.",
+    "missingTheme": "Fall back to default theme a-ink; ignore unknown tokens/fields.",
+    "reducedMotion": "Collapse movement/highlight animations to instant state changes; keep state text, markers and focus unchanged."
+  }
+}

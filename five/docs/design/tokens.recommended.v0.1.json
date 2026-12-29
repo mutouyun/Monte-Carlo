@@ -1,0 +1,231 @@
+{
+  "$schema_note": "five design tokens — 推荐方向 A「墨韵 Kaya」v0.1 草案（评审用，非最终契约）。深色「夜弈」为同语义令牌派生，尚未出 mockup。",
+  "meta": {
+    "name": "five-ui-tokens",
+    "version": "0.1.0-draft",
+    "status": "review",
+    "updated": "2026-12-27",
+    "direction": "A · 墨韵 Kaya",
+    "source": "docs/design/five-ui-direction-v0.1.md §4；mockups/direction-a-ink.html",
+    "notes": [
+      "颜色按语义命名，组件与 Canvas 渲染只引用语义令牌，不直接写死色值。",
+      "深色（夜弈）为派生建议，对比度需在实现前用工具复核；v0.1 未产出深色原型。",
+      "token 未定稿；用户评审后升 1.0.0 再交给前端实现。"
+    ]
+  },
+  "color": {
+    "light": {
+      "bg.app": "#F2ECDF",
+      "bg.app.glow.top": "rgba(251, 247, 238, 0.9)",
+      "bg.app.glow.bottom": "rgba(227, 214, 191, 0.55)",
+      "bg.titlebar": "rgba(250, 246, 238, 0.88)",
+      "surface.panel": "#FAF6EE",
+      "surface.panel.gradient.top": "rgba(253, 250, 244, 0.95)",
+      "surface.panel.gradient.bottom": "rgba(250, 246, 238, 0.88)",
+      "surface.raised": "#FDFBF6",
+      "surface.input": "#FFFDF8",
+      "surface.scrim": "rgba(43, 32, 20, 0.38)",
+      "border.subtle": "rgba(94, 72, 44, 0.16)",
+      "border.strong": "rgba(94, 72, 44, 0.28)",
+      "border.dashed": "rgba(94, 72, 44, 0.24)",
+      "text.primary": "#2B2520",
+      "text.secondary": "#7A6E5E",
+      "text.muted": "#A29682",
+      "text.onAccent": "#FDF6EA",
+      "text.inverse": "#FAF6EE",
+      "accent.primary": "#B23A2C",
+      "accent.hover": "#962D21",
+      "accent.soft": "rgba(178, 58, 44, 0.09)",
+      "accent.border": "rgba(178, 58, 44, 0.28)",
+      "state.ok": "#4E7A56",
+      "state.ok.soft": "rgba(78, 122, 86, 0.14)",
+      "state.warning": "#B7791F",
+      "state.warning.soft": "rgba(183, 121, 31, 0.10)",
+      "state.warning.border": "rgba(183, 121, 31, 0.32)",
+      "state.warning.text": "#7A5318",
+      "state.danger": "#B23A2C",
+      "state.info": "#5C6B7A",
+      "focus.ring": "#B23A2C",
+      "row.current": "rgba(178, 58, 44, 0.08)",
+      "selection": "rgba(178, 58, 44, 0.14)"
+    },
+    "dark": {
+      "bg.app": "#1A1611",
+      "bg.titlebar": "rgba(26, 22, 17, 0.90)",
+      "surface.panel": "#211C16",
+      "surface.raised": "#2A241D",
+      "surface.input": "#2C261F",
+      "surface.scrim": "rgba(5, 4, 2, 0.62)",
+      "border.subtle": "rgba(235, 210, 175, 0.14)",
+      "border.strong": "rgba(235, 210, 175, 0.26)",
+      "text.primary": "#F1E8D9",
+      "text.secondary": "#C7B9A4",
+      "text.muted": "#A0927E",
+      "text.onAccent": "#24130F",
+      "text.inverse": "#F1E8D9",
+      "accent.primary": "#E26C57",
+      "accent.hover": "#F07F69",
+      "accent.soft": "rgba(226, 108, 87, 0.14)",
+      "state.ok": "#7BB68A",
+      "state.warning": "#DDA554",
+      "state.warning.soft": "rgba(221, 165, 84, 0.12)",
+      "state.danger": "#E26C57",
+      "focus.ring": "#F07F69",
+      "row.current": "rgba(226, 108, 87, 0.12)"
+    },
+    "board": {
+      "wood.base": "#D9AE70",
+      "wood.highlight": "#EED1A0",
+      "wood.shadow": "#CF9C55",
+      "wood.grainDark": "rgba(102, 64, 24, 0.085)",
+      "wood.grainLight": "rgba(255, 244, 218, 0.10)",
+      "wood.vignette": "rgba(74, 42, 10, 0.20)",
+      "frame.top": "#5A4130",
+      "frame.mid": "#3B2A1D",
+      "frame.bottom": "#2A1C12",
+      "frame.inlay": "rgba(226, 186, 120, 0.32)",
+      "grid": "rgba(74, 52, 26, 0.64)",
+      "label": "rgba(96, 68, 36, 0.88)",
+      "star": "rgba(66, 44, 20, 0.86)",
+      "stone.black.highlight": "#706A61",
+      "stone.black.mid": "#2A2622",
+      "stone.black.low": "#0C0B09",
+      "stone.black.rim": "rgba(255, 255, 255, 0.10)",
+      "stone.white.highlight": "#FFFFFF",
+      "stone.white.mid": "#F5F0E6",
+      "stone.white.low": "#C9BFAE",
+      "stone.white.stroke": "rgba(110, 92, 68, 0.42)",
+      "marker.lastMove": "#BE3F2E",
+      "marker.lastMoveRing": "rgba(255, 247, 232, 0.85)",
+      "marker.candidate": "#B23A2C",
+      "marker.candidateSoft": "rgba(150, 60, 44, 0.55)",
+      "marker.candidateFill": "rgba(178, 58, 44, 0.16)",
+      "marker.win": "#D9412B",
+      "marker.winGlow": "rgba(217, 65, 43, 0.45)",
+      "marker.foul": "#B23A2C",
+      "marker.hint": "#B8893A"
+    }
+  },
+  "typography": {
+    "family": {
+      "display": "\"Noto Serif SC\", \"Source Han Serif SC\", \"Songti SC\", \"SimSun\", serif",
+      "ui": "\"Noto Sans SC\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif",
+      "mono": "\"JetBrains Mono\", \"Cascadia Mono\", Consolas, \"Courier New\", monospace"
+    },
+    "scale": {
+      "display": { "size": 30, "lineHeight": 36, "weight": 900, "family": "display", "use": "状态标题（轮到你落子 / AI 正在思考）" },
+      "title": { "size": 22, "lineHeight": 28, "weight": 700, "family": "display", "use": "品牌字、对话框主标题" },
+      "heading": { "size": 16, "lineHeight": 24, "weight": 700, "family": "ui", "use": "分区标题" },
+      "body": { "size": 13.5, "lineHeight": 22, "weight": 400, "family": "ui", "use": "正文、按钮（按钮可 600）" },
+      "small": { "size": 12, "lineHeight": 18, "weight": 400, "family": "ui", "use": "辅助说明、玩家标记" },
+      "micro": { "size": 11, "lineHeight": 16, "weight": 600, "family": "ui", "use": "eyebrow、字段标签（letter-spacing 0.18em）" },
+      "data": { "size": 19, "lineHeight": 24, "weight": 600, "family": "mono", "use": "思考统计数字（tabular-nums）" },
+      "dataSmall": { "size": 11, "lineHeight": 16, "weight": 500, "family": "mono", "use": "坐标、手数、数字角标" }
+    },
+    "letterSpacing": { "eyebrow": "0.18em", "brandTag": "0.28em", "button": "0.03em" },
+    "numeric": { "variant": "tabular-nums" }
+  },
+  "spacing": {
+    "unit": 4,
+    "scale": [0, 4, 8, 12, 16, 20, 24, 32, 40, 48],
+    "cardPadding": 16,
+    "sidebarGap": 12,
+    "controlHeight": { "sm": 30, "md": 34, "lg": 40 },
+    "titlebarHeight": 56,
+    "layout": {
+      "designTarget": { "width": 1440, "height": 900 },
+      "recommendedMinWindow": { "width": 1024, "height": 700 },
+      "sidebarWidth": 372,
+      "sidebarWidthCompact": 330,
+      "workspaceGap": 26,
+      "workspaceGapCompact": 18,
+      "boardMax": "min(100%, calc(100vh - 176px))  /* clean/demo；含评审条时为 -222px；复盘再 -50px */",
+      "boardMaxUsage": "P3 实现时按窗口实际容器计算（CSS min()/容器查询或 ResizeObserver），不写死视口偏移。"
+    }
+  },
+  "radius": {
+    "xs": 4,
+    "sm": 8,
+    "md": 10,
+    "lg": 14,
+    "xl": 18,
+    "boardFrame": 22,
+    "boardCanvas": 12,
+    "pill": 999
+  },
+  "border": {
+    "width": { "hairline": 1, "focus": 2 },
+    "focusOffset": 2,
+    "style": { "default": "solid", "divider": "dashed" }
+  },
+  "elevation": {
+    "flat": "none",
+    "raised": "0 1px 0 rgba(255,255,255,0.8) inset, 0 10px 24px -20px rgba(70,48,22,0.40)",
+    "overlay": "0 40px 90px -30px rgba(30,20,8,0.60)",
+    "board": "0 34px 60px -34px rgba(48,30,12,0.78), 0 10px 22px -16px rgba(48,30,12,0.50)"
+  },
+  "motion": {
+    "duration": { "instant": 80, "fast": 160, "base": 220, "emphasis": 420, "thinkingPulse": 1400 },
+    "easing": {
+      "standard": [0.2, 0.7, 0.2, 1],
+      "decelerate": [0.16, 1, 0.3, 1],
+      "linear": "linear"
+    },
+    "use": {
+      "hover.tint": { "duration": "instant", "easing": "standard" },
+      "stone.place": { "duration": "fast", "easing": "decelerate", "detail": "可选：从 0.9 缩放 + 0.12s 阴影收敛；不改变棋盘坐标" },
+      "marker.lastMove": { "duration": "fast", "easing": "standard", "detail": "淡入 + 轻微放大" },
+      "panel.enter": { "duration": "base", "easing": "standard", "detail": "透明度 + 4px 位移" },
+      "thinking.dots": { "duration": "thinkingPulse", "easing": "linear", "detail": "仅小圆点透明度循环；不做棋盘呼吸/闪烁" },
+      "candidate.update": { "duration": "fast", "easing": "standard", "detail": "≤8Hz 事件节流后做透明度/半径补间，避免数字抖动" },
+      "win.highlight": { "duration": "emphasis", "easing": "decelerate", "detail": "连线 420ms 绘制，五子环依次 40ms 错峰" }
+    },
+    "reducedMotion": {
+      "stone.place": "立即落位（无缩放/位移动画）",
+      "win.highlight": "直接显示连线与环",
+      "thinking.dots": "静态文字与图标，不循环",
+      "candidate.update": "事件到达直接替换，无补间",
+      "panel.enter": "无位移，仅显示"
+    }
+  },
+  "sound": {
+    "status": "proposal-not-final",
+    "defaultRecommendation": "on-after-first-gesture",
+    "tokens": {
+      "place.black": { "durationMs": 70, "description": "短促木质敲击（低沉）" },
+      "place.white": { "durationMs": 60, "description": "短促木质敲击（略高）" },
+      "invalid": { "durationMs": 60, "description": "轻声提示，不用蜂鸣/警报" },
+      "undo": { "durationMs": 140, "description": "反向轻扫" },
+      "hint": { "durationMs": 180, "description": "单音提示" },
+      "result.win": { "durationMs": 900, "description": "温暖的上行 2–3 音" },
+      "result.lose": { "durationMs": 700, "description": "柔和下行，不刺耳" },
+      "result.draw": { "durationMs": 600, "description": "中性双音" }
+    },
+    "rules": [
+      "AI 思考过程中不发声、不滴答计时",
+      "无循环背景音乐（P3 不做）",
+      "受系统/应用音量控制，设置内可单独关闭",
+      "首帧用户手势后才初始化音频上下文"
+    ]
+  },
+  "iconography": {
+    "strokeWidth": 1.5,
+    "sizes": [16, 20],
+    "style": "线性圆角图标；主要操作=图标+文字；破坏性操作必须带文字确认",
+    "boardMarkers": {
+      "lastMove": "实心圆点 + 浅色描边环（形状区别）",
+      "candidate": "环形 + 排名数字（不单靠颜色）",
+      "hint": "金色/朱砂双环 + '建议' 文本（侧栏同步）",
+      "win": "五子逐子描环 + 连线 + 结果文案",
+      "foul": "叉号标记 + 原因横幅（文案来自规则层）",
+      "keyboardCursor": "与落子标记同形的空心外框，2px 对比色"
+    }
+  },
+  "breakpoints": {
+    "desktopWide": 1280,
+    "desktopCompact": 1180,
+    "recommendedMin": 1024,
+    "note": "MVP 桌面优先；<1024 仅浏览器开发态单列滚动，不承诺移动端布局。"
+  },
+  "zIndex": { "base": 0, "board": 1, "titlebar": 5, "modal": 40, "toast": 60, "reviewChrome": 100 }
+}
