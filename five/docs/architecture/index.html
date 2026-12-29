@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>five · 架构蓝图索引</title>
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-2: #141b22;
+  --panel: rgba(255,255,255,0.035);
+  --line: rgba(255,255,255,0.09);
+  --text: #e6e1d6;
+  --muted: #8b949e;
+  --faint: #59626c;
+  --api: #f2b544;
+  --core: #5ec4b6;
+  --mem: #82aaff;
+  --plat: #f78c6c;
+  --imp: #c792ea;
+  --qa: #c3e88d;
+  --now: #5ec4b6;
+  --target: #89ddff;
+  --decided: #c3e88d;
+  --cand: #c792ea;
+  --todo: #f2b544;
+  --risk: #f0716b;
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+  --sans: "IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--sans); color: var(--text); min-height: 100vh; line-height: 1.6;
+  background:
+    radial-gradient(ellipse 60% 40% at 12% 0%, rgba(137,221,255,0.09) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 50% at 88% 24%, rgba(199,146,234,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(242,181,68,0.05) 0%, transparent 60%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+  background-attachment: fixed;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
+  mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
+}
+.wrap { position: relative; z-index: 1; max-width: 1480px; margin: 0 auto; padding: 52px 36px 80px; }
+header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 32px; margin-bottom: 24px; border-bottom: 1px solid var(--line); padding-bottom: 24px; }
+.kicker { font-family: var(--mono); font-size: 12px; letter-spacing: 0.22em; color: var(--target); text-transform: uppercase; }
+h1 { font-weight: 900; font-size: clamp(34px, 4.4vw, 56px); line-height: 1.08; margin-top: 10px; }
+h1 .thin { font-weight: 300; color: var(--muted); }
+.lede { margin-top: 14px; max-width: 960px; color: var(--muted); font-size: 14px; font-weight: 300; }
+.lede b { color: var(--text); font-weight: 600; }
+.meta { font-family: var(--mono); font-size: 12px; color: var(--faint); text-align: right; line-height: 2; white-space: nowrap; }
+.meta b { color: var(--text); font-weight: 600; }
+.meta .basis { white-space: normal; max-width: 380px; line-height: 1.7; text-align: right; margin-top: 4px; }
+.meta .basis code { color: var(--muted); font-family: var(--mono); font-size: 10.5px; }
+.position { margin: 0 0 18px; padding: 13px 16px; border: 1px solid rgba(242,181,68,.42); border-left: 3px solid var(--todo); border-radius: 11px; background: rgba(242,181,68,.06); font-size: 12.3px; line-height: 1.7; color: var(--muted); font-weight: 300; }
+.position b { color: var(--text); font-weight: 600; }
+.position a, .toc a, footer a { color: var(--target); text-decoration: none; }
+.position a { border-bottom: 1px dotted rgba(137,221,255,.6); }
+.pagebar { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.pagebar a { font-family: var(--mono); font-size: 11.5px; border: 1px solid rgba(195,232,141,.3); background: rgba(195,232,141,.05); border-radius: 999px; padding: 4px 11px; color: var(--decided); text-decoration: none; }
+.pagebar a.cur { border-color: var(--target); color: var(--target); background: rgba(137,221,255,.09); }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+.toc a { font-family: var(--mono); font-size: 11.5px; border: 1px solid rgba(137,221,255,.3); background: rgba(137,221,255,.055); border-radius: 999px; padding: 4px 11px; transition: .15s; }
+.toc a:hover { background: rgba(137,221,255,.14); }
+.statusbar { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; padding: 12px 16px; margin: 12px 0 0; border: 1px solid var(--line); border-radius: 12px; background: rgba(0,0,0,.2); font-size: 12px; color: var(--muted); }
+.statusbar .st { display: inline-flex; align-items: center; gap: 8px; }
+.statusbar .sw { width: 26px; height: 14px; border-radius: 4px; border-width: 1.5px; border-style: solid; flex: none; }
+.statusbar .sw.now { border-color: var(--now); background: rgba(94,196,182,.10); }
+.statusbar .sw.target { border-color: var(--target); background: rgba(137,221,255,.12); }
+.statusbar .sw.decided { border-color: var(--decided); background: rgba(195,232,141,.10); }
+.statusbar .sw.cand { border-color: var(--cand); background: rgba(199,146,234,.08); border-style: dashed; border-width: 2px; }
+.statusbar .sw.todo { border-color: var(--todo); background: rgba(242,181,68,.07); border-style: dotted; border-width: 2px; }
+.statusbar b { color: var(--text); font-weight: 600; }
+.statusbar em { font-style: normal; color: var(--faint); }
+.section-h { display: flex; align-items: baseline; gap: 16px; margin: 44px 0 10px; flex-wrap: wrap; }
+.section-h h2 { font-weight: 900; font-size: 28px; }
+.section-h span { font-family: var(--mono); font-size: 12px; color: var(--faint); letter-spacing: 0.14em; text-transform: uppercase; }
+.sub-h { display: flex; align-items: baseline; gap: 12px; margin: 26px 0 6px; flex-wrap: wrap; }
+.sub-h h3 { font-size: 17px; font-weight: 800; }
+.sub-h span { font-family: var(--mono); font-size: 11px; color: var(--faint); letter-spacing: 0.08em; }
+.section-lede { font-size: 13px; color: var(--muted); margin-bottom: 16px; max-width: 1120px; font-weight: 300; }
+.section-lede b { color: var(--text); font-weight: 600; }
+code { font-family: var(--mono); font-size: 11px; color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card { border: 1px solid var(--line); border-radius: 13px; background: var(--panel); padding: 14px 16px; }
+.card h3 { font-size: 13.5px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card p, .card li { font-size: 11.8px; color: var(--muted); font-weight: 300; line-height: 1.65; }
+.card b { color: var(--text); font-weight: 600; }
+.card ul { list-style: none; }
+.card li { position: relative; padding-left: 13px; margin: 4px 0; }
+.card li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--faint); opacity: .65; }
+.card a { color: var(--target); text-decoration: none; }
+.card.now { border-top: 2px solid var(--now); } .card.now h3 { color: var(--now); }
+.card.target { border-top: 2px solid var(--target); } .card.target h3 { color: var(--target); }
+.card.decided { border-top: 2px solid var(--decided); } .card.decided h3 { color: var(--decided); }
+.card.cand { border-top: 2px solid var(--cand); } .card.cand h3 { color: var(--cand); }
+.card.todo { border-top: 2px solid var(--todo); } .card.todo h3 { color: var(--todo); }
+.card.risk { border-top: 2px solid var(--risk); } .card.risk h3 { color: var(--risk); }
+.badge { display: inline-block; font-family: var(--mono); font-size: 9.5px; font-weight: 600; padding: 0 6px; border-radius: 999px; border: 1px solid currentColor; line-height: 1.6; white-space: nowrap; }
+.badge.now { color: var(--now); } .badge.target { color: var(--target); } .badge.decided { color: var(--decided); } .badge.cand { color: var(--cand); } .badge.todo { color: var(--todo); } .badge.risk { color: var(--risk); }
+.notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.notes.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.note-card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 12px 14px; }
+.note-card h3 { font-size: 12.5px; font-weight: 700; margin-bottom: 4px; }
+.note-card p, .note-card li { font-size: 11.4px; color: var(--muted); font-weight: 300; line-height: 1.65; }
+.note-card b { color: var(--text); font-weight: 600; }
+.note-card ul { list-style: none; }
+.note-card li { position: relative; padding-left: 13px; margin: 3px 0; }
+.note-card li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
+.note-card.now { border-left: 2px solid var(--now); } .note-card.now h3 { color: var(--now); }
+.note-card.target { border-left: 2px solid var(--target); } .note-card.target h3 { color: var(--target); }
+.note-card.decided { border-left: 2px solid var(--decided); } .note-card.decided h3 { color: var(--decided); }
+.note-card.cand { border-left: 2px solid var(--cand); } .note-card.cand h3 { color: var(--cand); }
+.note-card.todo { border-left: 2px solid var(--todo); } .note-card.todo h3 { color: var(--todo); }
+.note-card a { color: var(--target); text-decoration: none; }
+.canvas { border: 1px solid var(--line); border-radius: 14px; background: rgba(0,0,0,.18); padding: 14px; overflow-x: auto; margin-top: 12px; }
+.canvas svg { display: block; width: 100%; min-width: 1080px; height: auto; }
+.diagram text { font-family: var(--sans); }
+.diagram .ttl { font-size: 16px; font-weight: 700; fill: var(--text); }
+.diagram .hint { font-size: 10.2px; fill: var(--faint); }
+.diagram .band { fill: rgba(255,255,255,.022); stroke: var(--line); stroke-width: 1; }
+.diagram .band-lbl { font-size: 14.5px; font-weight: 700; fill: var(--text); }
+.diagram .band-sub { font-size: 10.2px; fill: var(--muted); font-weight: 300; }
+.diagram .bx { stroke-width: 1.25; fill: rgba(255,255,255,.03); }
+.diagram .bx.now { fill: rgba(94,196,182,.07); stroke: rgba(94,196,182,.55); }
+.diagram .bx.target { fill: rgba(137,221,255,.075); stroke: rgba(137,221,255,.68); stroke-width: 1.35; }
+.diagram .bx.decided { fill: rgba(195,232,141,.065); stroke: rgba(195,232,141,.58); stroke-width: 1.35; }
+.diagram .bx.cand { fill: rgba(199,146,234,.07); stroke: var(--cand); stroke-dasharray: 4 3; stroke-width: 1.5; }
+.diagram .bx.todo { fill: rgba(242,181,68,.06); stroke: var(--todo); stroke-dasharray: 2 4; stroke-width: 1.5; }
+.diagram .panel { fill: rgba(255,255,255,.022); stroke: var(--line); stroke-width: 1; }
+.diagram .bt { font-size: 12.4px; font-weight: 600; fill: var(--text); }
+.diagram .bs { font-size: 9.7px; fill: var(--muted); font-weight: 300; }
+.diagram .tag { font-family: var(--mono); font-size: 9.2px; font-weight: 600; letter-spacing: .03em; }
+.diagram .tag.target { fill: var(--target); } .diagram .tag.decided { fill: var(--decided); } .diagram .tag.todo { fill: var(--todo); }
+.diagram .ar { stroke: #7f8a95; stroke-width: 1.35; fill: none; marker-end: url(#arr); }
+.diagram .wire { stroke: #7f8a95; stroke-width: 1.25; fill: none; }
+.diagram .note { font-size: 10.2px; font-weight: 300; fill: var(--muted); }
+.diagram .note.todo { fill: var(--todo); }
+footer { margin-top: 54px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+@media (max-width: 1100px) {
+  .cards { grid-template-columns: 1fr 1fr; }
+  .notes { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .wrap { padding: 34px 18px 60px; }
+  header { grid-template-columns: 1fr; align-items: start; }
+  .meta { text-align: left; white-space: normal; }
+  .meta .basis { text-align: left; max-width: none; }
+  .cards, .cards.two { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#7f8a95"/></marker>
+</defs></svg>
+<div class="wrap">
+
+<header>
+  <div>
+    <div class="kicker">five · Architecture Blueprint · 00 / 04</div>
+    <h1>five 架构蓝图 <span class="thin">/ 分层 · 串联 · 插件</span></h1>
+    <p class="lede"><b>先梳理清楚，再谈写代码。</b>这组页面把五子棋 five 的重构目标讲透：稳定分层（L0–L5）、整体串联方案（协议 / 会话 / 搜索 / 规则 / 训练闭环 / UI 形态），以及可插拔插件设计与演进方向（扩展点矩阵 / 版本兼容 / P0–P5 路线 / 已拍板决策）。<b>P0 实施暂缓</b>，当前只做架构页面与技术方案。</p>
+  </div>
+  <div class="meta">
+    VERSION <b>v0.1 draft</b><br>
+    DATE <b>2026-12-27</b><br>
+    STAGE <b>架构梳理 · P0 实施暂缓</b>
+    <div class="basis">BASIS：设计文档 <code>v1.1</code>（决策记录 2026-12-27 · B.4 可扩展与演进架构）<br>代码基线 <code>master 35afccd</code>（静态阅读，未构建运行）<br>只读设计文档 · 未改源码 · 未提交</div>
+  </div>
+</header>
+
+<div class="position" role="note">
+  <b>定位说明：</b>本组页面是 <b>five 重构的设计蓝图</b>，不是已实现代码；用户已明确 <b>P0 实施暂缓</b>，先把架构页面、技术方案、演进方向与可插拔插件设计梳理扎实。所有“现状”来自 <code>master 35afccd</code> 的静态代码阅读（未构建/运行）；“目标 / 已定决策”来自设计文档 v1.1 与 2026-12-27 用户拍板的 Q1–Q10；“候选 / 待定”在页面中显式标注。
+</div>
+
+<div class="pagebar" aria-label="页面导航">
+  <a href="index.html" class="cur">索引</a>
+  <a href="layers.html">01 · 分层架构</a>
+  <a href="flows.html">02 · 串联与交互</a>
+  <a href="plugins.html">03 · 插件与演进</a>
+</div>
+
+<div class="statusbar" aria-label="状态图例">
+  <span class="st"><i class="sw now"></i><b>现状</b>：master 35afccd 已有 <em>（灰绿实线）</em></span>
+  <span class="st"><i class="sw target"></i><b>目标</b>：设计文档 v1.1 的目标架构 / 方案 <em>（青色实线）</em></span>
+  <span class="st"><i class="sw decided"></i><b>已定决策</b>：用户已拍板 Q1–Q10 / 硬性原则 <em>（黄绿实线）</em></span>
+  <span class="st"><i class="sw cand"></i><b>候选</b>：后续可选 / 待验证的扩展 <em>（紫虚线）</em></span>
+  <span class="st"><i class="sw todo"></i><b>待定</b>：数值 / 细节待基准或 P1 设计评审 <em>（琥珀点线）</em></span>
+</div>
+
+<div class="toc" aria-label="页内导航">
+  <a href="#pages">1 · 三页导航</a>
+  <a href="#map">2 · 阅读地图</a>
+  <a href="#decisions">3 · 决策速览</a>
+  <a href="#status">4 · 当前阶段与交付</a>
+</div>
+
+<!-- ============ 1 ============ -->
+<div class="section-h" id="pages"><h2>1 · 三页导航</h2><span>Three Views · 分层 / 串联 / 插件</span></div>
+<p class="section-lede">建议按 <b>01 → 02 → 03</b> 阅读：先看现状与目标分层，再看各层如何串联交互，最后看扩展点、演进与决策。每页都自包含、深色主题、内联 SVG，可直接在浏览器打开。</p>
+<div class="cards">
+  <div class="card target">
+    <h3>01 · 分层架构 <span class="badge target">layers.html</span></h3>
+    <ul>
+      <li><b>现状组件图</b>：两套前端（Qt/QML、Win32 GDI）+ C API 3 函数 + 全局单例引擎 + 定制 MCTS；风险路径。</li>
+      <li><b>现状问题</b>：全局单例、线程/生命周期、规则口径、定制搜索、UI 重复、C API 限制、构建/测试缺失。</li>
+      <li><b>目标分层总图 L0–L5</b>：表现/UI、应用/对局服务、规则、AI/搜索、内核/基础、构建/测试/发布（横切）。</li>
+      <li><b>逐层职责 / 接口 / 相邻契约</b> 与 <b>现状→目标映射</b>（复用 / 重写 / 退役）。</li>
+      <li><a href="layers.html">打开 layers.html →</a></li>
+    </ul>
+  </div>
+  <div class="card target">
+    <h3>02 · 串联与交互 <span class="badge target">flows.html</span></h3>
+    <ul>
+      <li><b>端到端数据流</b>：UI 命令 → 协议 → GameService → 规则校验 → 搜索 → 事件回 UI；取消/迟到结果。</li>
+      <li><b>协议与会话状态机</b>：版本化 JSON、能力协商、request_id、state_version、节流；stdio / 本机 WS。</li>
+      <li><b>搜索 / 评估调用链</b>：Position + RuleSet + SearchConfig + IEvaluator → SearchEngine → 结果；难度档与深度语义。</li>
+      <li><b>规则单一事实源</b>、<b>AlphaZero 训练→推理→回退闭环</b>、<b>UI 形态</b>（Canvas 2D / Tauri / Electron / 3D 可选）。</li>
+      <li><a href="flows.html">打开 flows.html →</a></li>
+    </ul>
+  </div>
+  <div class="card target">
+    <h3>03 · 插件与演进 <span class="badge target">plugins.html</span></h3>
+    <ul>
+      <li><b>扩展性原则</b>与端口/适配器架构图；核心只依赖稳定端口，不认识具体实现。</li>
+      <li><b>12 行扩展点矩阵</b>：UI、协议、规则、搜索、评估器、推理后端、模型、训练/数据、棋谱、内核、配置/开关、插件注册。</li>
+      <li><b>接口关系图</b>、<b>版本兼容与弃用治理</b>、<b>P0–P5 演进路线</b>。</li>
+      <li><b>已拍板决策 Q1–Q10</b> 摘要与 <b>候选/待定</b> 清单。</li>
+      <li><a href="plugins.html">打开 plugins.html →</a></li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============ 2 ============ -->
+<div class="section-h" id="map"><h2>2 · 阅读地图</h2><span>Reading Map · 一张图看懂三页关系</span></div>
+<div class="canvas">
+<svg class="diagram" viewBox="0 0 1360 380" role="img" aria-label="阅读地图：左侧为稳定分层 L0 表现/UI、L1 应用/对局服务、L2 规则 + L3 AI/搜索（并列）、L4 内核/基础、L5 构建/测试/发布（横切）；右侧为三页：01 分层（现状组件、L0–L5、职责契约、迁移映射）、02 串联（端到端时序、协议/会话、搜索/评估、规则贯通、训练闭环、UI 形态）、03 插件（扩展原则/架构、矩阵、接口关系、版本/弃用、P0–P5、Q1–Q10）。">
+  <text class="ttl" x="24" y="28">阅读地图：稳定分层 → 串联 / 交互 → 扩展 / 演进</text>
+  <text class="hint" x="1336" y="28" text-anchor="end">five · 设计文档 v1.1 · 2026-12-27</text>
+
+  <rect class="panel" x="20" y="48" width="460" height="300" rx="12"/>
+  <text class="bt" x="40" y="74">稳定分层（L0–L5）</text>
+  <rect class="bx decided" x="40" y="92" width="420" height="32" rx="7"/>
+  <text class="bs" x="54" y="112">L0 表现 / UI · 可替换（Web / Tauri / Electron）</text>
+  <rect class="bx target" x="40" y="132" width="420" height="32" rx="7"/>
+  <text class="bs" x="54" y="152">L1 应用 / 对局服务 · 会话 · 协议 · 请求生命周期</text>
+  <rect class="bx decided" x="40" y="172" width="420" height="32" rx="7"/>
+  <text class="bs" x="54" y="192">L2 规则层 + L3 AI / 搜索引擎层（并列；L3 经 RuleSet 取规则）</text>
+  <rect class="bx target" x="40" y="212" width="420" height="32" rx="7"/>
+  <text class="bs" x="54" y="232">L4 内核 / 基础 · Position / 哈希 / 任务 / 配置 / 序列化</text>
+  <rect class="bx target" x="40" y="252" width="420" height="32" rx="7"/>
+  <text class="bs" x="54" y="272">L5 构建 / 测试 / 发布（横切）· 契约 / Golden / CI</text>
+  <text class="note" x="40" y="306">依赖只指向端口；规则唯一事实源；UI 只经协议；可扩展 / 演进性一等公民。</text>
+  <text class="note" x="40" y="326">当前阶段：P0 实施暂缓；先梳理架构页面与技术方案。</text>
+
+  <line class="ar" x1="480" y1="114" x2="520" y2="114"/>
+  <line class="ar" x1="480" y1="198" x2="520" y2="198"/>
+  <line class="ar" x1="480" y1="282" x2="520" y2="282"/>
+
+  <rect class="bx target" x="520" y="70" width="250" height="240" rx="10"/>
+  <text class="bt" x="536" y="96">01 · 分层架构</text>
+  <text class="tag target" x="754" y="96" text-anchor="end">layers.html</text>
+  <text class="bs" x="536" y="122">现状组件图 + 问题清单</text>
+  <text class="bs" x="536" y="146">目标 L0–L5 稳定分层</text>
+  <text class="bs" x="536" y="170">逐层模块 / 职责 / 接口</text>
+  <text class="bs" x="536" y="194">与相邻层契约</text>
+  <text class="bs" x="536" y="218">不变量：规则唯一、核心</text>
+  <text class="bs" x="536" y="236">无具体 UI / 框架类型</text>
+  <text class="bs" x="536" y="260">现状→目标映射</text>
+  <text class="bs" x="536" y="284">复用 / 重写 / 退役</text>
+
+  <rect class="bx target" x="790" y="70" width="250" height="240" rx="10"/>
+  <text class="bt" x="806" y="96">02 · 串联与交互</text>
+  <text class="tag target" x="1024" y="96" text-anchor="end">flows.html</text>
+  <text class="bs" x="806" y="122">端到端时序 + 取消</text>
+  <text class="bs" x="806" y="146">协议 / 会话状态机</text>
+  <text class="bs" x="806" y="170">搜索 / 评估调用链</text>
+  <text class="bs" x="806" y="194">规则贯通全链路</text>
+  <text class="bs" x="806" y="218">训练→推理→回退</text>
+  <text class="bs" x="806" y="242">难度档 / 深度语义</text>
+  <text class="bs" x="806" y="266">UI 形态与演进</text>
+
+  <rect class="bx target" x="1060" y="70" width="280" height="240" rx="10"/>
+  <text class="bt" x="1076" y="96">03 · 插件与演进</text>
+  <text class="tag target" x="1324" y="96" text-anchor="end">plugins.html</text>
+  <text class="bs" x="1076" y="122">演进原则 / 架构图</text>
+  <text class="bs" x="1076" y="146">12 行扩展点矩阵</text>
+  <text class="bs" x="1076" y="170">接口关系（类图风格）</text>
+  <text class="bs" x="1076" y="194">版本兼容 / 弃用治理</text>
+  <text class="bs" x="1076" y="218">P0–P5 路线</text>
+  <text class="bs" x="1076" y="242">已拍板 Q1–Q10 摘要</text>
+  <text class="bs" x="1076" y="266">候选 / 待定清单</text>
+
+  <text class="hint" x="24" y="370">注：三页均为设计蓝图；现状依据 master 35afccd 静态阅读（未构建/运行）；目标与决策依据设计文档 v1.1。</text>
+</svg>
+</div>
+
+<!-- ============ 3 ============ -->
+<div class="section-h" id="decisions"><h2>3 · 决策速览</h2><span>Decisions at a Glance</span></div>
+<p class="section-lede">2026-12-27 用户已逐条确认 Q1–Q10 的推荐方案，并强调“目标架构随演进支撑未来技术方案拓展”。详细信息见 <a href="plugins.html#decisions" style="color:var(--target);text-decoration:none">plugins.html §7 决策摘要</a> 与设计文档 v1.1 决策记录。</p>
+<div class="cards">
+  <div class="card decided">
+    <h3>平台 / UI / 3D <span class="badge decided">已定</span></h3>
+    <ul>
+      <li>Windows 桌面优先（Win10/11）+ Web 前端；内核/协议跨平台；MVP 不做移动端和在线服务。</li>
+      <li>TypeScript + Canvas 2D 先把 2D 做扎实；Tauri 优先（需接受 Rust 工具链），Electron 备选。</li>
+      <li>3D（Three.js/WebGL/WebGPU）P3+ 可选，不阻塞规则/AI。</li>
+    </ul>
+  </div>
+  <div class="card decided">
+    <h3>规则 / AI <span class="badge decided">已定</span></h3>
+    <ul>
+      <li>默认标准自由五子棋：15×15、黑先、恰好连五为胜、满盘和棋、无禁手；旧 <code>over()</code> 活四判胜修正。</li>
+      <li>经典 MCTS 保留低/中档 + 回退；高/大师用 PUCT-MCTS + 策略/价值网络；alpha-beta 先不做、后续可选。</li>
+      <li>训练离线 Python/PyTorch（按需租云 GPU）；推理 C++ + ONNX Runtime（CPU 优先、GPU 可选）。</li>
+    </ul>
+  </div>
+  <div class="card decided">
+    <h3>扩展 / 验收 <span class="badge decided">已定</span></h3>
+    <ul>
+      <li>可扩展 / 演进性是一等公民：UI、规则、搜索、评估器、推理后端、模型/数据/协议都是带版本与门禁的扩展点。</li>
+      <li>P0–P2 为第一个验收里程碑：规则内核 + 服务协议 + 经典 MCTS 基线；验收 = 单测全绿 + 固定局面/自对弈回归 + 延迟/步数基准。</li>
+      <li>当前：<b>P0 实施暂缓</b>，先把架构页面、技术方案、演进方向与插件设计梳理清楚。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============ 4 ============ -->
+<div class="section-h" id="status"><h2>4 · 当前阶段与交付</h2><span>Status &amp; Deliverables</span></div>
+<div class="notes two">
+  <div class="note-card todo"><h3>当前阶段</h3><ul><li><b>P0 实施暂缓</b>：用户要求先把架构页面、技术方案、演进方向与可插拔插件设计梳理清楚，再谈写代码。</li><li>本组页面是设计蓝图，不代表任何代码已改动；设计文档 v1.1 的决策与 B.4 扩展机制为唯一依据。</li><li>下一步（待用户/Chief 决定）：评审架构页面与插件设计，冻结接口名/版本/schema，再决定是否启动 P0。</li></ul></div>
+  <div class="note-card target"><h3>本组页面 / 验证</h3><ul><li><b>页面</b>：<code>index.html</code>、<code>layers.html</code>、<code>flows.html</code>、<code>plugins.html</code>，位于 <code>Monte-Carlo/five/docs/architecture/</code>（新增，未提交）。</li><li><b>风格</b>：自包含、无 script、无外链、无外部字体依赖；深色主题；内联 SVG；含状态图例。</li><li><b>验证</b>：Chrome 无头 + CDP 真实渲染，逐页整页 + 逐 SVG 截图核对连线端点/箭头/文字重叠；HTML/XML 自检；截图与说明在 <code>_team/reports/five-architecture-html/</code>。</li><li><b>边界</b>：未改 <code>Monte-Carlo</code> 源码/README，未提交、未 push；旧 bug 行为只在 P0 记录作基线，不作目标。</li></ul></div>
+</div>
+
+<footer>
+  <span>five · architecture blueprint · index.html · v0.1 draft · 2026-12-27</span>
+  <span>BASIS design doc v1.1 · master 35afccd · <a href="layers.html">layers</a> · <a href="flows.html">flows</a> · <a href="plugins.html">plugins</a></span>
+</footer>
+
+</div>
+</body>
+</html>

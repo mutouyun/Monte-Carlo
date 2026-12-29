@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>five · 可插拔插件设计与演进方向</title>
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-2: #141b22;
+  --panel: rgba(255,255,255,0.035);
+  --line: rgba(255,255,255,0.09);
+  --text: #e6e1d6;
+  --muted: #8b949e;
+  --faint: #59626c;
+  --api: #f2b544;
+  --core: #5ec4b6;
+  --mem: #82aaff;
+  --plat: #f78c6c;
+  --imp: #c792ea;
+  --qa: #c3e88d;
+  --now: #5ec4b6;
+  --target: #89ddff;
+  --decided: #c3e88d;
+  --cand: #c792ea;
+  --todo: #f2b544;
+  --risk: #f0716b;
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+  --sans: "IBM Plex Sans", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--sans); color: var(--text); min-height: 100vh; line-height: 1.6;
+  background:
+    radial-gradient(ellipse 60% 40% at 12% 0%, rgba(137,221,255,0.09) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 50% at 88% 24%, rgba(199,146,234,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(242,181,68,0.05) 0%, transparent 60%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+  background-attachment: fixed;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
+  mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
+}
+.wrap { position: relative; z-index: 1; max-width: 1480px; margin: 0 auto; padding: 52px 36px 80px; }
+header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 32px; margin-bottom: 24px; border-bottom: 1px solid var(--line); padding-bottom: 24px; }
+.kicker { font-family: var(--mono); font-size: 12px; letter-spacing: 0.22em; color: var(--target); text-transform: uppercase; }
+h1 { font-weight: 900; font-size: clamp(34px, 4.4vw, 56px); line-height: 1.08; margin-top: 10px; }
+h1 .thin { font-weight: 300; color: var(--muted); }
+.lede { margin-top: 14px; max-width: 960px; color: var(--muted); font-size: 14px; font-weight: 300; }
+.lede b { color: var(--text); font-weight: 600; }
+.meta { font-family: var(--mono); font-size: 12px; color: var(--faint); text-align: right; line-height: 2; white-space: nowrap; }
+.meta b { color: var(--text); font-weight: 600; }
+.meta .basis { white-space: normal; max-width: 380px; line-height: 1.7; text-align: right; margin-top: 4px; }
+.meta .basis code { color: var(--muted); font-family: var(--mono); font-size: 10.5px; }
+.position { margin: 0 0 18px; padding: 13px 16px; border: 1px solid rgba(242,181,68,.42); border-left: 3px solid var(--todo); border-radius: 11px; background: rgba(242,181,68,.06); font-size: 12.3px; line-height: 1.7; color: var(--muted); font-weight: 300; }
+.position b { color: var(--text); font-weight: 600; }
+.position a, .toc a, footer a { color: var(--target); text-decoration: none; }
+.position a { border-bottom: 1px dotted rgba(137,221,255,.6); }
+.pagebar { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.pagebar a { font-family: var(--mono); font-size: 11.5px; border: 1px solid rgba(195,232,141,.3); background: rgba(195,232,141,.05); border-radius: 999px; padding: 4px 11px; color: var(--decided); text-decoration: none; }
+.pagebar a.cur { border-color: var(--target); color: var(--target); background: rgba(137,221,255,.09); }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+.toc a { font-family: var(--mono); font-size: 11.5px; border: 1px solid rgba(137,221,255,.3); background: rgba(137,221,255,.055); border-radius: 999px; padding: 4px 11px; transition: .15s; }
+.toc a:hover { background: rgba(137,221,255,.14); }
+.statusbar { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; padding: 12px 16px; margin: 12px 0 0; border: 1px solid var(--line); border-radius: 12px; background: rgba(0,0,0,.2); font-size: 12px; color: var(--muted); }
+.statusbar .st { display: inline-flex; align-items: center; gap: 8px; }
+.statusbar .sw { width: 26px; height: 14px; border-radius: 4px; border-width: 1.5px; border-style: solid; flex: none; }
+.statusbar .sw.now { border-color: var(--now); background: rgba(94,196,182,.10); }
+.statusbar .sw.target { border-color: var(--target); background: rgba(137,221,255,.12); }
+.statusbar .sw.decided { border-color: var(--decided); background: rgba(195,232,141,.10); }
+.statusbar .sw.cand { border-color: var(--cand); background: rgba(199,146,234,.08); border-style: dashed; border-width: 2px; }
+.statusbar .sw.todo { border-color: var(--todo); background: rgba(242,181,68,.07); border-style: dotted; border-width: 2px; }
+.statusbar b { color: var(--text); font-weight: 600; }
+.statusbar em { font-style: normal; color: var(--faint); }
+.linebar { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; margin: 8px 0 0; padding: 9px 16px; border: 1px solid var(--line); border-radius: 11px; background: rgba(0,0,0,.14); font-size: 11.8px; color: var(--muted); }
+.linebar span.item { display: inline-flex; align-items: center; gap: 6px; }
+.linebar .ln { display: inline-block; width: 34px; height: 0; border-top: 2px solid #7f8a95; }
+.linebar .ln.evt { border-top-color: var(--target); }
+.linebar .ln.dec { border-top-color: var(--decided); }
+.linebar .ln.cand { border-top-color: var(--cand); border-top-style: dashed; }
+.linebar .ln.todo { border-top-color: var(--todo); border-top-style: dotted; }
+.linebar .ln.risk { border-top-color: var(--risk); border-top-style: dashed; }
+.section-h { display: flex; align-items: baseline; gap: 16px; margin: 44px 0 10px; flex-wrap: wrap; }
+.section-h h2 { font-weight: 900; font-size: 28px; }
+.section-h span { font-family: var(--mono); font-size: 12px; color: var(--faint); letter-spacing: 0.14em; text-transform: uppercase; }
+.sub-h { display: flex; align-items: baseline; gap: 12px; margin: 26px 0 6px; flex-wrap: wrap; }
+.sub-h h3 { font-size: 17px; font-weight: 800; }
+.sub-h span { font-family: var(--mono); font-size: 11px; color: var(--faint); letter-spacing: 0.08em; }
+.section-lede { font-size: 13px; color: var(--muted); margin-bottom: 16px; max-width: 1120px; font-weight: 300; }
+.section-lede b { color: var(--text); font-weight: 600; }
+code { font-family: var(--mono); font-size: 11px; color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card { border: 1px solid var(--line); border-radius: 13px; background: var(--panel); padding: 14px 16px; }
+.card h3 { font-size: 13.5px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card p, .card li { font-size: 11.8px; color: var(--muted); font-weight: 300; line-height: 1.65; }
+.card b { color: var(--text); font-weight: 600; }
+.card ul { list-style: none; }
+.card li { position: relative; padding-left: 13px; margin: 4px 0; }
+.card li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--faint); opacity: .65; }
+.card.now { border-top: 2px solid var(--now); } .card.now h3 { color: var(--now); }
+.card.target { border-top: 2px solid var(--target); } .card.target h3 { color: var(--target); }
+.card.decided { border-top: 2px solid var(--decided); } .card.decided h3 { color: var(--decided); }
+.card.cand { border-top: 2px solid var(--cand); } .card.cand h3 { color: var(--cand); }
+.card.todo { border-top: 2px solid var(--todo); } .card.todo h3 { color: var(--todo); }
+.card.risk { border-top: 2px solid var(--risk); } .card.risk h3 { color: var(--risk); }
+.badge { display: inline-block; font-family: var(--mono); font-size: 9.5px; font-weight: 600; padding: 0 6px; border-radius: 999px; border: 1px solid currentColor; line-height: 1.6; white-space: nowrap; }
+.badge.now { color: var(--now); } .badge.target { color: var(--target); } .badge.decided { color: var(--decided); } .badge.cand { color: var(--cand); } .badge.todo { color: var(--todo); } .badge.risk { color: var(--risk); }
+.notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.notes.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.note-card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 12px 14px; }
+.note-card h3 { font-size: 12.5px; font-weight: 700; margin-bottom: 4px; }
+.note-card p, .note-card li { font-size: 11.4px; color: var(--muted); font-weight: 300; line-height: 1.65; }
+.note-card b { color: var(--text); font-weight: 600; }
+.note-card ul { list-style: none; }
+.note-card li { position: relative; padding-left: 13px; margin: 3px 0; }
+.note-card li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
+.note-card.now { border-left: 2px solid var(--now); } .note-card.now h3 { color: var(--now); }
+.note-card.target { border-left: 2px solid var(--target); } .note-card.target h3 { color: var(--target); }
+.note-card.decided { border-left: 2px solid var(--decided); } .note-card.decided h3 { color: var(--decided); }
+.note-card.cand { border-left: 2px solid var(--cand); } .note-card.cand h3 { color: var(--cand); }
+.note-card.todo { border-left: 2px solid var(--todo); } .note-card.todo h3 { color: var(--todo); }
+.canvas { border: 1px solid var(--line); border-radius: 14px; background: rgba(0,0,0,.18); padding: 14px; overflow-x: auto; margin-top: 12px; }
+.canvas svg { display: block; width: 100%; min-width: 1080px; height: auto; }
+.diagram text { font-family: var(--sans); }
+.diagram .ttl { font-size: 16px; font-weight: 700; fill: var(--text); }
+.diagram .hint { font-size: 10.2px; fill: var(--faint); }
+.diagram .band { fill: rgba(255,255,255,.022); stroke: var(--line); stroke-width: 1; }
+.diagram .band-lbl { font-size: 14.5px; font-weight: 700; fill: var(--text); }
+.diagram .band-sub { font-size: 10.2px; fill: var(--muted); font-weight: 300; }
+.diagram .bx { stroke-width: 1.25; fill: rgba(255,255,255,.03); }
+.diagram .bx.now { fill: rgba(94,196,182,.07); stroke: rgba(94,196,182,.55); }
+.diagram .bx.target { fill: rgba(137,221,255,.075); stroke: rgba(137,221,255,.68); stroke-width: 1.35; }
+.diagram .bx.decided { fill: rgba(195,232,141,.065); stroke: rgba(195,232,141,.58); stroke-width: 1.35; }
+.diagram .bx.risk { fill: rgba(240,113,107,.06); stroke: rgba(240,113,107,.55); }
+.diagram .bx.cand { fill: rgba(199,146,234,.07); stroke: var(--cand); stroke-dasharray: 4 3; stroke-width: 1.5; }
+.diagram .bx.todo { fill: rgba(242,181,68,.06); stroke: var(--todo); stroke-dasharray: 2 4; stroke-width: 1.5; }
+.diagram .panel { fill: rgba(255,255,255,.022); stroke: var(--line); stroke-width: 1; }
+.diagram .bt { font-size: 12.4px; font-weight: 600; fill: var(--text); }
+.diagram .bs { font-size: 9.7px; fill: var(--muted); font-weight: 300; }
+.diagram .mono { font-family: var(--mono); }
+.diagram .tag { font-family: var(--mono); font-size: 9.2px; font-weight: 600; letter-spacing: .03em; }
+.diagram .tag.now { fill: var(--now); } .diagram .tag.target { fill: var(--target); } .diagram .tag.decided { fill: var(--decided); } .diagram .tag.cand { fill: var(--cand); } .diagram .tag.todo { fill: var(--todo); } .diagram .tag.risk { fill: var(--risk); }
+.diagram .ar { stroke: #7f8a95; stroke-width: 1.35; fill: none; marker-end: url(#arr); }
+.diagram .ar-evt { stroke: #89ddff; stroke-width: 1.35; fill: none; marker-end: url(#arr-evt); }
+.diagram .ar-dec { stroke: var(--decided); stroke-width: 1.35; fill: none; marker-end: url(#arr-dec); }
+.diagram .ar-cand { stroke: var(--cand); stroke-width: 1.3; fill: none; stroke-dasharray: 5 4; marker-end: url(#arr-cand); }
+.diagram .ar-todo { stroke: var(--todo); stroke-width: 1.3; fill: none; stroke-dasharray: 2 4; marker-end: url(#arr-todo); }
+.diagram .ar-risk { stroke: var(--risk); stroke-width: 1.3; fill: none; stroke-dasharray: 5 4; marker-end: url(#arr-risk); }
+.diagram .ar-cancel { stroke: var(--todo); stroke-width: 1.3; fill: none; stroke-dasharray: 5 4; marker-end: url(#arr-todo); }
+.diagram .ar-dash { stroke: #7f8a95; stroke-width: 1.2; fill: none; stroke-dasharray: 4 4; marker-end: url(#arr); }
+.diagram .wire { stroke: #7f8a95; stroke-width: 1.25; fill: none; }
+.diagram .dot-j { fill: #7f8a95; }
+.diagram .note { font-size: 10.2px; font-weight: 300; fill: var(--muted); }
+.diagram .note.target { fill: var(--target); } .diagram .note.decided { fill: var(--decided); } .diagram .note.cand { fill: var(--cand); } .diagram .note.todo { fill: var(--todo); } .diagram .note.risk { fill: var(--risk); }
+.diagram .lifeline { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 4; opacity: .75; }
+.diagram .msg { font-size: 10.2px; fill: var(--text); paint-order: stroke; stroke: #0f1419; stroke-width: 4px; stroke-linejoin: round; }
+.diagram .code { font-family: var(--mono); font-size: 9.6px; fill: var(--text); }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; background: rgba(0,0,0,.15); margin-top: 12px; }
+table.t { width: 100%; border-collapse: collapse; font-size: 11.8px; min-width: 900px; }
+table.t th, table.t td { padding: 8px 11px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.t th { font-family: var(--mono); font-size: 10.3px; color: var(--muted); font-weight: 400; letter-spacing: .04em; background: rgba(0,0,0,.22); white-space: nowrap; }
+table.t tr:last-child td { border-bottom: none; }
+table.t td:first-child { white-space: nowrap; font-family: var(--mono); color: var(--text); font-size: 11px; }
+table.t td { color: var(--muted); font-weight: 300; line-height: 1.55; }
+table.t td b { color: var(--text); font-weight: 600; }
+table.t td code { font-size: 10.5px; }
+table.t.plain td:first-child { white-space: normal; font-family: var(--sans); font-size: 11.8px; }
+table.t.matrix { min-width: 1140px; font-size: 11.2px; }
+table.t.matrix td { padding: 7px 10px; }
+table.t.matrix td:first-child { white-space: normal; font-family: var(--sans); font-size: 11.4px; }
+table.t.matrix td:first-child b { color: var(--decided); }
+.sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.src { border: 1px solid var(--line); border-left: 2px solid var(--c, var(--target)); border-radius: 11px; background: var(--panel); padding: 13px 15px; }
+.src h3 { font-size: 13px; font-weight: 700; color: var(--c, var(--target)); margin-bottom: 5px; }
+.src li { position: relative; padding-left: 13px; margin: 4px 0; font-size: 11.5px; color: var(--muted); font-weight: 300; line-height: 1.65; list-style: none; }
+.src li::before { content: "›"; position: absolute; left: 0; color: var(--faint); }
+.src b { color: var(--text); font-weight: 600; }
+footer { margin-top: 54px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+@media (max-width: 1100px) {
+  .cards { grid-template-columns: 1fr 1fr; }
+  .notes { grid-template-columns: 1fr; }
+  .sources { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .wrap { padding: 34px 18px 60px; }
+  header { grid-template-columns: 1fr; align-items: start; }
+  .meta { text-align: left; white-space: normal; }
+  .meta .basis { text-align: left; max-width: none; }
+  .cards, .cards.two { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#7f8a95"/></marker>
+  <marker id="arr-evt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#89ddff"/></marker>
+  <marker id="arr-dec" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#c3e88d"/></marker>
+  <marker id="arr-cand" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#c792ea"/></marker>
+  <marker id="arr-todo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#f2b544"/></marker>
+  <marker id="arr-risk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#f0716b"/></marker>
+</defs></svg>
+<div class="wrap">
+
+<header>
+  <div>
+    <div class="kicker">five · Architecture Blueprint · 03 / 04</div>
+    <h1>可插拔插件设计与演进方向 <span class="thin">/ Plugins</span></h1>
+    <p class="lede"><b>可扩展性 / 演进性是一等公民。</b>新增 UI/壳、规则插件、搜索算法、评估器或外部引擎、推理后端、模型、数据/协议版本，都只在<b>外层加适配器并在注册表登记</b>：不改核心、不改其他层、不破坏已有协议/棋谱/模型/训练数据。每个扩展点都有稳定接口、唯一 ID 与版本、能力声明、版本/兼容策略、契约/Golden 回归和弃用流程。</p>
+  </div>
+  <div class="meta">
+    VERSION <b>v0.1 draft</b><br>
+    DATE <b>2026-12-27</b><br>
+    STAGE <b>架构梳理 · P0 实施暂缓</b>
+    <div class="basis">BASIS：设计文档 <code>v1.1</code>（B.4 可扩展与演进架构 · 决策记录 2026-12-27 · E 路线）<br>代码基线 <code>master 35afccd</code>（现状为静态阅读）<br>只读设计文档 · 未改源码 · 未提交</div>
+  </div>
+</header>
+
+<div class="position" role="note">
+  <b>定位说明：</b>本页是<b>目标态插件与演进设计</b>，不是已实现代码；<b>P0 实施暂缓</b>，先把架构页面、技术方案、演进方向与插件设计梳理清楚。图例中「已定决策」= 用户逐条拍板的 Q1–Q10 与“演进性一等公民”硬性原则；「目标」= 设计文档 v1.1 的扩展架构；「候选/待定」= 后续可选或数值/细节未冻结项。接口名、版本常量、schema 字段是设计建议，P1 设计评审冻结。相关页面：<a href="layers.html">分层架构</a> · <a href="flows.html">串联与交互</a> · <a href="index.html">索引</a>。
+</div>
+
+<div class="pagebar" aria-label="页面导航">
+  <a href="index.html">索引</a>
+  <a href="layers.html">01 · 分层架构</a>
+  <a href="flows.html">02 · 串联与交互</a>
+  <a href="plugins.html" class="cur">03 · 插件与演进</a>
+</div>
+
+<div class="statusbar" aria-label="状态图例">
+  <span class="st"><i class="sw now"></i><b>现状</b>：master 35afccd 已有 <em>（灰绿实线）</em></span>
+  <span class="st"><i class="sw target"></i><b>目标</b>：设计文档 v1.1 的扩展机制 <em>（青色实线）</em></span>
+  <span class="st"><i class="sw decided"></i><b>已定决策</b>：用户已拍板 Q1–Q10 / 硬性原则 <em>（黄绿实线）</em></span>
+  <span class="st"><i class="sw cand"></i><b>候选</b>：后续可选 / 待验证的扩展 <em>（紫虚线）</em></span>
+  <span class="st"><i class="sw todo"></i><b>待定</b>：数值 / 细节待基准或 P1 设计评审 <em>（琥珀点线）</em></span>
+</div>
+<div class="linebar" aria-label="连线图例">
+  <span class="item"><i class="ln"></i>调用 / 依赖</span>
+  <span class="item"><i class="ln evt"></i>事件 / 能力宣告</span>
+  <span class="item"><i class="ln dec"></i>实现 / 登记 / 已定路径</span>
+  <span class="item"><i class="ln cand"></i>候选 / 后续扩展</span>
+</div>
+
+<div class="toc" aria-label="页内导航">
+  <a href="#principles">1 · 扩展性原则</a>
+  <a href="#arch">2 · 扩展架构图</a>
+  <a href="#matrix">3 · 扩展点矩阵</a>
+  <a href="#interfaces">4 · 接口关系图</a>
+  <a href="#versioning">5 · 版本兼容与弃用</a>
+  <a href="#roadmap">6 · 演进路线 P0–P5</a>
+  <a href="#decisions">7 · 已拍板决策 Q1–Q10</a>
+  <a href="#pending">8 · 候选 / 待定</a>
+  <a href="#sources">9 · 来源</a>
+</div>
+
+<!-- ============ 1 ============ -->
+<div class="section-h" id="principles"><h2>1 · 扩展性原则（演进不变量）</h2><span>P1 · Evolution as a First-Class Principle</span></div>
+<p class="section-lede">
+  用户强调：<b>目标架构本身要随演进支撑未来技术方案的拓展</b>——可扩展性 / 演进性是一等公民。B.4 把它落成可检查的机制：每个变化维度都有<b>稳定契约、注册/发现方式、版本策略、兼容测试与弃用流程</b>；新增实现不改核心、不改其他层。下面 3 张卡片是原则摘要，完整扩展点矩阵见 §3。
+</p>
+<div class="cards">
+  <div class="card decided">
+    <h3>硬性原则 <span class="badge decided">已拍板</span></h3>
+    <ul>
+      <li><b>未来可接入</b>：新 UI/3D、新规则、新搜索算法、新评估器/外部引擎、新推理后端、新模型/数据/协议版本，都不得要求重写核心或破坏已有数据。</li>
+      <li><b>接入方式固定</b>：外层适配器 + 注册表登记 + 能力声明；依赖只指向端口，核心不依赖具体 UI/框架/模型格式。</li>
+      <li><b>每个扩展点必须带</b>：稳定接口、唯一 ID/版本、能力声明、版本/兼容策略、契约/Golden 测试、弃用说明——缺一不合并。</li>
+      <li><b>默认与回退可测</b>：NN 失败 → 经典 MCTS；Tauri/Electron → 同一 Web 前端；模型损坏 → 回退并上报实际引擎。</li>
+    </ul>
+  </div>
+  <div class="card target">
+    <h3>核心最小稳定 <span class="badge target">目标</span></h3>
+    <ul>
+      <li><b>核心域</b> = L2 规则语义 + L4 Position/哈希/配置/任务 + L3 的接口定义；不依赖 L0 UI、Web 框架、模型格式、推理或训练框架。</li>
+      <li><b>装配</b>：构造注入 / 工厂 / 注册表，不用全局单例；规则/搜索/评估器共享同一 <code>Position</code> 与 <code>RuleConfig</code>。</li>
+      <li><b>接口最小</b>：只暴露相邻层真正需要的操作；方法签名可扩展但语义稳定；实现细节（树结构/引擎内部/模型布局）不进端口。</li>
+      <li><b>动态扩展有边界</b>：不受信任的规则/引擎优先独立进程 + 版本化协议，不直接加载任意原生 DLL；规则语义不能被 UI 脚本绕开。</li>
+    </ul>
+  </div>
+  <div class="card target">
+    <h3>7 条演进不变量（B.4.1） <span class="badge target">目标</span></h3>
+    <ul>
+      <li><b>① 依赖只指向端口</b>：核心不认识具体实现；实现放外层适配器。</li>
+      <li><b>② 跨界数据显式版本化</b>：协议、棋谱、训练样本、模型清单、配置、插件清单都带版本与必要 ID。</li>
+      <li><b>③ 每个扩展点唯一稳定 ID</b>：<code>rule_id/engine_id/evaluator_id/backend_id/model_id/transport_id/codec_id</code>。</li>
+      <li><b>④ 能力协商而非假设</b>：未知能力/可选字段被忽略；未知 ID 明确报错并可回退。</li>
+      <li><b>⑤ 扩展即带测试</b>；<b>⑥ 弃用有流程</b>；<b>⑦ 可扩展≠无约束</b>（只有列出的维度是扩展点）。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============ 2 ============ -->
+<div class="section-h" id="arch"><h2>2 · 扩展架构图（端口与适配器）</h2><span>Ports &amp; Adapters</span></div>
+<p class="section-lede">
+  读图：<b>上排</b>是可替换的外部实现（适配器，每类可多实现并存）；<b>中排</b>是稳定端口/注册表——核心只依赖这些接口与契约；<b>下排</b>是稳定内核。灰色虚线表示“实现 / 登记 / 契约”：适配器实现端口并在 <code>PluginRegistry</code> 登记；核心只依赖中排，不感知上排的具体类型。
+</p>
+<div class="canvas">
+<svg class="diagram" viewBox="0 0 1360 780" role="img" aria-label="扩展架构图：上排可替换适配器（UI/协议/传输、规则/搜索/评估、推理/模型/训练）；中排稳定端口/注册表（Protocol、RuleSet/RuleConfig/RulePlugin、SearchEngine+SearchConfig、GameService/SearchJob、IEvaluator、InferenceBackend+ModelRegistry）；下排稳定内核（Position/Move/Hash、配置/版本/hash、PluginRegistry、兼容/开关/弃用）。外层适配器经实现/登记指向端口，端口只依赖内核。">
+  <text class="ttl" x="24" y="26">扩展架构：可替换适配器 → 稳定端口 / 注册表 → 稳定内核</text>
+  <text class="hint" x="1336" y="26" text-anchor="end">设计文档 v1.1 · B.4.2 · 演进性一等公民</text>
+
+  <!-- adapters band -->
+  <rect class="band" x="20" y="44" width="1320" height="212" rx="12"/>
+  <text class="band-lbl" x="36" y="68">可替换适配器（外层；每类可多实现并存）</text>
+
+  <rect class="bx target" x="36" y="84" width="410" height="160" rx="9"/>
+  <text class="bt" x="52" y="106">UI / 协议 / 传输</text>
+  <text class="bs" x="52" y="128">• Web UI（TS + Canvas 2D；3D 可选）</text>
+  <text class="bs" x="52" y="149">• Tauri / Electron / 浏览器</text>
+  <text class="bs" x="52" y="170">• legacy Qt·GDI 适配器 / CLI</text>
+  <text class="bs" x="52" y="191">• Transport：stdio / 本机 WS / UDS·pipe</text>
+  <text class="bs" x="52" y="212">• Codec：JSON（SGF 等导出适配器）</text>
+
+  <rect class="bx target" x="462" y="84" width="410" height="160" rx="9"/>
+  <text class="bt" x="478" y="106">规则 / 搜索 / 评估</text>
+  <text class="bs" x="478" y="128">• RulePlugin：freestyle-gomoku（默认）</text>
+  <text class="bs" x="478" y="149">• RulePlugin：renju / Swap2 / 可变棋盘（后续）</text>
+  <text class="bs" x="478" y="170">• SearchEngine：ClassicMCTS / PuctMcts</text>
+  <text class="bs" x="478" y="191">• SearchEngine：alpha-beta（候选）</text>
+  <text class="bs" x="478" y="212">• IEvaluator：random / heuristic / ONNX NN</text>
+  <text class="bs" x="478" y="233">• IEvaluator：外部引擎适配器（候选）</text>
+
+  <rect class="bx target" x="888" y="84" width="436" height="160" rx="9"/>
+  <text class="bt" x="904" y="106">推理 / 模型 / 训练（离线）</text>
+  <text class="bs" x="904" y="128">• InferenceBackend：ONNX Runtime（默认）</text>
+  <text class="bs" x="904" y="149">• LibTorch / Python 推理服务（候选）</text>
+  <text class="bs" x="904" y="170">• 模型制品：model_id + hash + format + 版本</text>
+  <text class="bs" x="904" y="191">• 训练：Python/PyTorch → ONNX + 模型卡</text>
+  <text class="bs" x="904" y="212">• 数据集 / Replay Buffer（版本化）</text>
+  <text class="bs" x="904" y="233">• 外部引擎 / 服务适配器（候选）</text>
+
+  <!-- adapter -> ports -->
+  <path class="ar-dash" d="M241 256 V292"/>
+  <path class="ar-dash" d="M667 256 V292"/>
+  <path class="ar-dash" d="M1106 256 V292"/>
+
+  <!-- ports band -->
+  <text class="band-sub" x="24" y="284">稳定端口 / 注册表（核心只依赖这些）</text>
+  <text class="band-sub" x="1336" y="284" text-anchor="end">实现 / 登记 / 契约</text>
+  <rect class="band" x="20" y="292" width="1320" height="236" rx="12"/>
+
+  <rect class="bx target" x="36" y="310" width="410" height="78" rx="9"/>
+  <text class="bt" x="52" y="334">Protocol + 能力协商</text>
+  <text class="bs" x="52" y="356">Schema Registry · hello(capabilities) · 稳定错误码</text>
+
+  <rect class="bx target" x="462" y="310" width="410" height="78" rx="9"/>
+  <text class="bt" x="478" y="334">RuleSet / RuleConfig + RulePlugin 注册表</text>
+  <text class="bs" x="478" y="356">rule_id + version + config_hash · 能力查询 · 内置注册先行</text>
+
+  <rect class="bx target" x="888" y="310" width="436" height="78" rx="9"/>
+  <text class="bt" x="904" y="334">SearchEngine 接口 + SearchConfig</text>
+  <text class="bs" x="904" y="356">engine_id + version + capabilities · 公共字段 + 专属命名空间</text>
+
+  <rect class="bx target" x="36" y="404" width="410" height="104" rx="9"/>
+  <text class="bt" x="52" y="428">GameService / Session / SearchJob</text>
+  <text class="bs" x="52" y="450">命令 → 状态 → 事件；request_id / state_version</text>
+  <text class="bs" x="52" y="468">唯一写入口；取消 / 进度节流；迟到结果丢弃</text>
+  <text class="bs" x="52" y="486">SearchJob 绑定 request_id + base state_version</text>
+
+  <rect class="bx target" x="462" y="404" width="410" height="104" rx="9"/>
+  <text class="bt" x="478" y="428">IEvaluator 接口</text>
+  <text class="bs" x="478" y="450">evaluate_batch → policy / value；能力声明 policy/value</text>
+  <text class="bs" x="478" y="468">batch / cache / thread-safe；缓存键含 model/hash/规则 hash/encoding</text>
+  <text class="bs" x="478" y="486">无 policy → 启发式/均匀先验；无 value → rollout</text>
+
+  <rect class="bx target" x="888" y="404" width="436" height="104" rx="9"/>
+  <text class="bt" x="904" y="428">InferenceBackend + ModelRegistry</text>
+  <text class="bs" x="904" y="450">load(artifact+metadata) / infer(batch) / close</text>
+  <text class="bs" x="904" y="468">model_id + version + sha256 + format + rule/encoding 兼容范围</text>
+  <text class="bs" x="904" y="486">后端无关加载；原子切换 / 回滚；不可用 → 回退并上报</text>
+
+  <!-- ports -> core -->
+  <path class="ar-dash" d="M241 528 V558"/>
+  <path class="ar-dash" d="M667 528 V558"/>
+  <path class="ar-dash" d="M1106 528 V558"/>
+
+  <!-- core band -->
+  <rect class="band" x="20" y="558" width="1320" height="202" rx="12"/>
+  <text class="band-lbl" x="36" y="582">稳定内核（L2 规则语义 + L4 内核）</text>
+  <text class="band-sub" x="1336" y="582" text-anchor="end">不依赖具体 UI / 框架 / 模型格式 / 训练框架</text>
+
+  <rect class="bx decided" x="20" y="596" width="318" height="150" rx="9"/>
+  <text class="bt" x="36" y="620">Position / Move / Hash</text>
+  <text class="bs" x="36" y="644">值语义 · 可序列化</text>
+  <text class="bs" x="36" y="664">Zobrist hash + hash_version</text>
+  <text class="bs" x="36" y="684">几何 / 胜利长度参数化（预留）</text>
+  <text class="bs" x="36" y="704">undo / hash 一致性可测试</text>
+  <text class="bs" x="36" y="724">rule_id + 版本随记录可追溯</text>
+
+  <rect class="bx target" x="354" y="596" width="318" height="150" rx="9"/>
+  <text class="bt" x="370" y="620">配置 / 版本 / hash</text>
+  <text class="bs" x="370" y="644">RuleConfig / SearchConfig / GameSpec</text>
+  <text class="bs" x="370" y="664">schema 校验 + config_hash</text>
+  <text class="bs" x="370" y="684">协议 / GameRecord / 训练样本版本化</text>
+  <text class="bs" x="370" y="704">只加可选字段；语义变化升版本</text>
+  <text class="bs" x="370" y="724">旧数据可读或显式迁移</text>
+
+  <rect class="bx decided" x="688" y="596" width="318" height="150" rx="9"/>
+  <text class="bt" x="704" y="620">PluginRegistry</text>
+  <text class="bs" x="704" y="644">内置注册先行（显式注册）</text>
+  <text class="bs" x="704" y="664">id / version / capabilities / factory</text>
+  <text class="bs" x="704" y="684">注册表 API 稳定；发现 / 能力查询</text>
+  <text class="bs" x="704" y="704">预留外置/动态加载（优先独立进程）</text>
+  <text class="bs" x="704" y="724">不受信任原生 DLL 不直接加载</text>
+
+  <rect class="bx target" x="1022" y="596" width="318" height="150" rx="9"/>
+  <text class="bt" x="1038" y="620">兼容 / 开关 / 弃用</text>
+  <text class="bs" x="1038" y="644">特性开关默认安全、可回滚</text>
+  <text class="bs" x="1038" y="664">兼容矩阵 + 迁移窗口</text>
+  <text class="bs" x="1038" y="684">deprecated → 兼容期 → 移除</text>
+  <text class="bs" x="1038" y="704">Golden / 契约 / 回归门禁</text>
+  <text class="bs" x="1038" y="724">开关状态可记录、可回滚</text>
+
+  <text class="hint" x="24" y="774">读图：实线 = 调用 / 依赖；灰色虚线 = 实现 / 登记 / 契约。新增实现 = 外层适配器 + 注册表登记 + 契约/Golden 测试；核心不改、其他层不改。</text>
+</svg>
+</div>
+<div class="notes">
+  <div class="note-card decided"><h3>已定决策如何体现</h3><ul><li><b>规则</b>：默认自由五子棋（恰好连五、满盘和棋、无禁手）；禁手/开局/可变棋盘为后续 <code>RulePlugin</code> 增量。</li><li><b>搜索</b>：ClassicMCTS 低/中档 + 回退；PuctMcts 高/大师；alpha-beta 后续候选；均经 <code>SearchEngine</code> 注册。</li><li><b>后端</b>：ONNX Runtime 默认（CPU 优先/GPU 可选）；LibTorch/Python 服务为候选适配器；<code>IEvaluator</code> 不变。</li><li><b>UI</b>：Web 前端 + Tauri 优先/Electron 备选；3D 为 UI 内部可选模块；核心与协议不依赖 UI。</li></ul></div>
+  <div class="note-card target"><h3>为什么这样分层</h3><ul><li><b>依赖倒置</b>：核心定义端口，外层实现端口；替换实现不改调用方。</li><li><b>数据契约稳定</b>：Position/配置/hash/协议/模型清单/训练样本都有版本；扩展不破坏旧数据。</li><li><b>注册表解耦</b>：类型化注册表统一发现/能力查询；内置注册起步，外置/动态预留。</li><li><b>可验证</b>：每个扩展点必须带 conformance + Golden 回归，扩展同时证明兼容。</li></ul></div>
+  <div class="note-card todo"><h3>不要做成扩展点的地方</h3><ul><li><b>规则语义</b>：不能允许 UI 用脚本改规则而绕开合法性/搜索/训练；配置字段可数据驱动，但语义必须由规则实现校验。</li><li><b>棋盘绘制 / 动画</b>：UI 内部实现；3D 只是可选模块。</li><li><b>日志 / 配置实现细节</b>：可替换实现但不需要成为用户可见插件。</li><li><b>核心内部数据结构</b>：比如树/节点布局可优化，但不作为跨层契约暴露。</li></ul></div>
+</div>
+
+<!-- ============ 3 ============ -->
+<div class="section-h" id="matrix"><h2>3 · 扩展点矩阵</h2><span>Extension Matrix · 机制 × 接口 × 版本 × 门禁</span></div>
+<p class="section-lede">
+  下表把 12 个扩展维度逐一落到“怎么扩展 / 边界接口 / 版本兼容策略 / 怎么验证”。这是 B.4.3 的中文呈现；<b>接口名与版本号是设计建议</b>，语义与策略来自 v1.1；<b>候选/待定</b>已在机制列标注。
+</p>
+<div class="tbl-wrap">
+<table class="t matrix">
+<thead><tr><th>扩展维度</th><th>扩展机制</th><th>边界接口 / 契约</th><th>版本 / 兼容策略</th><th>兼容测试 / 门禁</th></tr></thead>
+<tbody>
+<tr>
+  <td><b>UI / 桌面前端</b><br>（含 3D）</td>
+  <td>协议客户端；同一 Web 前端换壳（Tauri/Electron/浏览器）；旧 UI 经适配器/协议并存；3D 仅 UI 内部可选模块</td>
+  <td><code>Protocol</code> 命令/事件 + <code>hello</code> 能力协商；UI 不 include/链接规则、搜索库</td>
+  <td>协议主/次版本；UI 只按能力使用可选字段；新旧 UI 同连一服务，可灰度/回滚</td>
+  <td>协议一致性套件 + 录制消息回放 + Playwright E2E；旧 UI 冒烟</td>
+</tr>
+<tr>
+  <td><b>协议 / 传输 / 序列化</b></td>
+  <td><code>Transport</code>/<code>Codec</code> 抽象：stdio、本机 WS、UDS/pipe；SGF 等为导入导出适配器</td>
+  <td>统一信封 <code>v/kind/id/name/session/payload</code>；稳定错误码；能力协商</td>
+  <td>同一 schema 多传输；加字段/命令/事件为次版本；重命名/删除/语义变为主版本并并行；未知字段忽略、未知命令 <code>unsupported</code></td>
+  <td>Schema 校验 + 旧版录制回放 + 双版本客户端同连 + 传输替换一致性</td>
+</tr>
+<tr>
+  <td><b>规则</b></td>
+  <td><code>RulePlugin</code>（工厂 + 元数据 + 能力）；内置注册起步；禁手/连珠/Swap2/可变棋盘后续增量</td>
+  <td><code>RuleSet</code> + <code>RuleConfig</code> schema + <code>Position</code> 值语义；规则是唯一事实源</td>
+  <td><code>rule_id + version + config_hash</code> 进对局/训练记录；语义/默认口径变化必升版本；新旧规则并存，按记录版本复现</td>
+  <td>各规则包 conformance + Golden 棋型/局面 + 随机对局属性测试 + undo/hash 一致性 + 跨版本回归集</td>
+</tr>
+<tr>
+  <td><b>搜索算法</b></td>
+  <td><code>SearchEngine</code> 注册表；ClassicMCTS / PuctMcts / alpha-beta（候选）并存，可按难度档或 <code>engine_id</code> 选择</td>
+  <td><code>search(Position, RuleSet, SearchConfig, IEvaluator*, JobContext, ProgressSink)</code>；无全局状态；注入时钟/RNG/线程池/取消；<code>SearchConfig</code> 公共字段 + 引擎专属命名空间；能力声明深度语义</td>
+  <td><code>engine_id + version</code>；新增算法只加自己选项，不破坏公共 schema；未知引擎报错并可回退；MCTS 深度是上限</td>
+  <td>每引擎 conformance（合法 best、预算、取消、seed 确定性、统计自洽）+ 固定局面/自对弈回归 + 竞技场基线</td>
+</tr>
+<tr>
+  <td><b>评估器</b></td>
+  <td><code>IEvaluator</code> 统一接口；random / heuristic / ONNX NN / 外部引擎适配器（候选）</td>
+  <td><code>evaluate_batch(Positions, masks) → {priors, values}</code>；批量评估、缓存、线程安全；值视角/归一化/掩码语义；能力声明</td>
+  <td><code>evaluator_id + version</code>；缓存键含 <code>model_id/hash</code> + 规则/配置 hash + encoding；能力（policy/value/batch）参与搜索决策</td>
+  <td>评估器 conformance（形状/归一化/视角/掩码/确定性）+ 批吞吐与 P50/P95 基准 + Golden 局面跨评估器对照</td>
+</tr>
+<tr>
+  <td><b>推理后端</b></td>
+  <td><code>InferenceBackend</code> 适配器；ONNX Runtime 默认；LibTorch / Python 服务 / 其他（候选）</td>
+  <td><code>load(artifact+metadata)</code> / <code>infer(batch)</code> / <code>close</code>；能力（CPU/GPU、batch、精度）；上层 <code>IEvaluator</code> 不变</td>
+  <td><code>backend_id + version</code>；后端与 manifest 的 <code>format</code> 匹配；换后端不改搜索/协议/UI；不支持时降级（GPU→CPU、NN→经典 MCTS）</td>
+  <td>后端 A/B（同一模型数值容差）+ CPU-only 测试 + 模型 hash 校验 + 延迟基准</td>
+</tr>
+<tr>
+  <td><b>模型</b></td>
+  <td><code>ModelRegistry</code> manifest：<code>model_id/version/format/sha256/rule+encoding 版本/输入输出布局/训练元数据/许可</code>；随包或按需下载</td>
+  <td>按 <code>model_id</code> 解析到可用后端；校验和/兼容性；原子切换 / 回滚</td>
+  <td>模型与编码显式版本；<code>input_encoding_version</code> 变化必须换模型版本；旧模型可并存；缺失/损坏/不兼容 → 回退并上报实际引擎</td>
+  <td>manifest 校验 + hash 不匹配 + 后端切换 A/B + 无模型回退 + 模型卡/基准报告</td>
+</tr>
+<tr>
+  <td><b>训练 / 数据格式</b></td>
+  <td>版本化样本/对局记录 schema；Python 训练流水线独立；导出 ONNX + 模型卡；训练与运行时解耦</td>
+  <td>数据头带 <code>schema_version/rule_id+version+config_hash/engine/evaluator/model/params/seed</code>；样本编码版本化</td>
+  <td>只加可选字段为兼容；语义变化升版本 + 迁移器；训练框架/推理后端可换而不改数据契约；旧数据集可读或显式迁移</td>
+  <td>数据校验器 + Golden 数据集回归 + 复现性（seed/版本）+ 训练/导出/推理一致性</td>
+</tr>
+<tr>
+  <td><b>棋谱 / 对局记录</b></td>
+  <td>规范内部 <code>GameRecord</code>（JSON 为主）+ SGF 等导入/导出适配器；记录规则/配置/引擎/模型元数据</td>
+  <td><code>GameRecord</code> schema + codec；与协议共享版本策略</td>
+  <td>独立 <code>schema_version</code>；字段只增不改；旧棋谱可在新版本按记录里的规则版本复盘；导出器版本化</td>
+  <td>Round-trip 测试 + 历史棋谱回放 + 规则版本对照</td>
+</tr>
+<tr>
+  <td><b>内核契约</b><br>（Position / 哈希）</td>
+  <td>稳定值类型 + 算法 ID；几何、走法表示、哈希算法可版本化</td>
+  <td><code>Position/Move/BoardGeometry/Zobrist</code> 值语义、可序列化；<code>hash_version</code>；几何参数化（N×N / 胜利长度）</td>
+  <td>哈希变化升 <code>hash_version</code>，缓存/数据集不混用；几何参数为规则插件留位；对外 C API 只在 legacy 适配层</td>
+  <td>属性测试（undo/equal/hash/序列化 round-trip）+ 固定向量 Golden hash + 跨版本向量</td>
+</tr>
+<tr>
+  <td><b>配置 / 特性开关</b></td>
+  <td>类型化配置 + schema 校验；特性开关用于实验/灰度，默认安全；服务端安全上限</td>
+  <td><code>GameSpec/RuleConfig/SearchConfig/ModelRef</code>（带版本 + 校验）；<code>FeatureFlags</code>（按会话/客户端/环境）</td>
+  <td>配置版本化；<code>config_hash</code> 进记录；未知字段按版本严格/宽松策略；开关状态可记录、可回滚</td>
+  <td>配置 schema 校验单测 + 开关矩阵测试 + 对局记录回放</td>
+</tr>
+<tr>
+  <td><b>插件注册 / 发现</b></td>
+  <td>先<b>编译期内置注册</b>（显式注册，避免静态初始化顺序问题）；类型化注册表；预留外置/动态加载</td>
+  <td><code>PluginRegistry</code>（register/list/capabilities/factory，带 id/version/source）；注册表 API 稳定</td>
+  <td>注册项带版本与能力；后续从“内置”切到“外置/动态”不改调用方；不受信任原生 DLL 不直接加载，优先独立进程 + 协议</td>
+  <td>注册表/发现单测 + 外置插件协议测试 + 缺失/重复/版本不匹配错误路径测试</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============ 4 ============ -->
+<div class="section-h" id="interfaces"><h2>4 · 接口关系图（端口与依赖方向）</h2><span>Minimal Stable Interfaces</span></div>
+<p class="section-lede">
+  下图是类图风格的接口关系：<code>GameService</code> 经 <code>RuleSet</code> 校验、经 <code>SearchEngine</code> 搜索；<code>SearchEngine</code> 只依赖 <code>RuleSet</code>、<code>SearchConfig</code>、<code>IEvaluator</code> 与 <code>JobContext</code>；<code>IEvaluator</code> 经 <code>InferenceBackend</code> 推理，模型由 <code>ModelRegistry</code> 按 ID/hash 解析；<code>Protocol</code> 是 UI 与服务的唯一协议边界。箭头表示“调用 / 读取”；所有端口可替换实现而不改调用方。
+</p>
+<div class="canvas">
+<svg class="diagram" viewBox="0 0 1360 650" role="img" aria-label="接口关系类图：GameService 调用 RuleSet 与 SearchJob/SearchEngine；Protocol 与 GameService 交换命令/事件；SearchJob 调用 SearchEngine；SearchEngine 读取 RuleSet、SearchConfig 并调用 IEvaluator；IEvaluator 经 InferenceBackend 推理；ModelRegistry 向 InferenceBackend 提供按 model_id/hash 解析的模型。">
+  <text class="ttl" x="24" y="26">接口关系（端口 / 类图风格）：依赖只指向端口，核心不认识具体实现</text>
+  <text class="hint" x="1336" y="26" text-anchor="end">设计文档 v1.1 · B.4.4 · 接口名 / 版本待 P1 冻结</text>
+
+  <!-- left -->
+  <rect class="bx target" x="30" y="40" width="320" height="140" rx="9"/>
+  <text class="bt" x="46" y="64">GameService / Session</text>
+  <text class="tag target" x="334" y="64" text-anchor="end">L1</text>
+  <text class="bs" x="46" y="88">new_game(GameSpec)</text>
+  <text class="bs" x="46" y="108">make_move(Move, expected_version)</text>
+  <text class="bs" x="46" y="128">undo() · request_ai(SearchConfig)</text>
+  <text class="bs" x="46" y="148">cancel(request_id) · 事件输出</text>
+  <text class="bs" x="46" y="168">State：Idle / Playing / Thinking / GameOver</text>
+
+  <rect class="bx target" x="30" y="218" width="320" height="92" rx="9"/>
+  <text class="bt" x="46" y="242">SearchJob（请求生命周期）</text>
+  <text class="bs" x="46" y="264">request_id · base state_version</text>
+  <text class="bs" x="46" y="282">JobContext：取消 / 截止 / 进度</text>
+  <text class="bs" x="46" y="300">ProgressSink → 节流 thinking</text>
+
+  <rect class="bx target" x="30" y="350" width="320" height="100" rx="9"/>
+  <text class="bt" x="46" y="374">Protocol / Transport</text>
+  <text class="bs" x="46" y="396">hello(protocol_version, capabilities)</text>
+  <text class="bs" x="46" y="414">handle(cmd) → events[] / 错误码</text>
+  <text class="bs" x="46" y="432">版本化 JSON · stdio / 本机 WS / UDS</text>
+
+  <rect class="bx decided" x="30" y="476" width="320" height="56" rx="9"/>
+  <text class="bs" x="46" y="498">UI 只经 Protocol；不链接规则 / 搜索库</text>
+  <text class="bs" x="46" y="516">旧 C API 只经 legacy 适配器转调 GameService</text>
+
+  <!-- middle -->
+  <rect class="bx decided" x="430" y="40" width="420" height="150" rx="9"/>
+  <text class="bt" x="446" y="64">RuleSet / RuleConfig</text>
+  <text class="tag decided" x="834" y="64" text-anchor="end">L2 · 已定</text>
+  <text class="bs" x="446" y="88">legal_moves(Position) / apply(...)</text>
+  <text class="bs" x="446" y="108">terminal(Position) → 胜负 / 和棋 / 原因</text>
+  <text class="bs" x="446" y="128">RuleConfig schema × RulePlugin 注册表</text>
+  <text class="bs" x="446" y="148">rule_id + version + config_hash</text>
+  <text class="bs" x="446" y="168">唯一规则事实源；UI / 搜索 / 训练共用</text>
+
+  <rect class="bx target" x="430" y="270" width="420" height="150" rx="9"/>
+  <text class="bt" x="446" y="294">SearchEngine 接口</text>
+  <text class="tag target" x="834" y="294" text-anchor="end">L3 · 目标</text>
+  <text class="bs" x="446" y="318">search(Position, RuleSet, SearchConfig,</text>
+  <text class="bs" x="446" y="336">       IEvaluator*, JobContext, ProgressSink)</text>
+  <text class="bs" x="446" y="356">→ SearchResult（best / stats / 引擎/模型）</text>
+  <text class="bs" x="446" y="376">ClassicMCTS / PuctMcts / alpha-beta（候选）</text>
+
+  <!-- right -->
+  <rect class="bx target" x="930" y="40" width="400" height="150" rx="9"/>
+  <text class="bt" x="946" y="64">IEvaluator 接口</text>
+  <text class="tag target" x="1314" y="64" text-anchor="end">L3 · 目标</text>
+  <text class="bs" x="946" y="88">evaluate_batch(Positions, masks)</text>
+  <text class="bs" x="946" y="108">→ { priors?, values? }</text>
+  <text class="bs" x="946" y="128">能力：policy / value / batch；线程安全</text>
+  <text class="bs" x="946" y="148">random / heuristic / ONNX NN / 外部（候选）</text>
+  <text class="bs" x="946" y="168">缓存键含 model_id / hash / encoding</text>
+
+  <rect class="bx target" x="930" y="270" width="400" height="100" rx="9"/>
+  <text class="bt" x="946" y="294">InferenceBackend</text>
+  <text class="tag target" x="1314" y="294" text-anchor="end">适配器端口</text>
+  <text class="bs" x="946" y="316">load(artifact + metadata) / infer(batch)</text>
+  <text class="bs" x="946" y="334">close()；CPU / GPU / batch / 精度能力</text>
+  <text class="bs" x="946" y="352">ONNX Runtime（默认）/ LibTorch / Python（候选）</text>
+
+  <rect class="bx decided" x="930" y="410" width="400" height="110" rx="9"/>
+  <text class="bt" x="946" y="434">ModelRegistry</text>
+  <text class="tag decided" x="1314" y="434" text-anchor="end">已定</text>
+  <text class="bs" x="946" y="456">manifest：model_id + version + sha256 + format</text>
+  <text class="bs" x="946" y="474">rule / encoding 兼容范围 + 许可</text>
+  <text class="bs" x="946" y="492">按 model_id 后端无关加载 · 校验 · 回滚</text>
+
+  <!-- edges -->
+  <line class="ar" x1="350" y1="110" x2="430" y2="110"/>
+  <text class="note" x="390" y="100" text-anchor="middle">合法/终局</text>
+  <line class="ar" x1="190" y1="180" x2="190" y2="218"/>
+  <text class="note" x="200" y="204">创建 / 取消</text>
+  <path class="ar" d="M350 264 H390 V310 H430"/>
+  <path class="ar" d="M30 400 H18 V110 H30" marker-start="url(#arr)"/>
+  <text class="note" x="38" y="336">cmd / evt（双向）</text>
+  <line class="ar" x1="640" y1="270" x2="640" y2="190"/>
+  <text class="note" x="650" y="238">合法着法 / 终局 / mask</text>
+  <path class="ar" d="M850 320 H890 V110 H930"/>
+  <line class="ar" x1="1130" y1="190" x2="1130" y2="270"/>
+  <text class="note" x="1140" y="236">load / infer</text>
+  <line class="ar" x1="1130" y1="370" x2="1130" y2="410"/>
+  <text class="note" x="1140" y="394">model_id + hash</text>
+
+  <rect class="bx decided" x="30" y="560" width="1300" height="56" rx="9"/>
+  <text class="bs" x="46" y="582">最小稳定契约：核心只依赖上述接口；新增规则/引擎/评估器/后端 = 外层适配器 + PluginRegistry 登记，不改 GameService / 协议 / 其他端口。</text>
+  <text class="bs" x="46" y="602">接口名与版本号是设计建议，在 P1 设计评审中冻结；GameService / Protocol 不是算法，但同样是稳定边界。</text>
+</svg>
+</div>
+<div class="notes">
+  <div class="note-card target"><h3>所有权与边界</h3><ul><li><b>接口 / schema</b>：归核心/协议负责人；实现归对应模块（规则、搜索、评估器、后端等）。</li><li><b>注册表</b>：每个实现登记 <code>id/version/capabilities/factory/source</code>；UI 可查询规则/引擎/模型列表。</li><li><b>核心类型</b>：<code>Position/Move</code> 值语义；<code>RuleConfig/SearchConfig/GameSpec</code> 版本化；禁止核心引用 UI/推理/训练框架类型。</li><li><b>依赖注入</b>：构造注入时钟/RNG/线程池/后端；测试可替换 mock 实现，不靠全局状态。</li></ul></div>
+  <div class="note-card decided"><h3>怎么验证“真的可插拔”</h3><ul><li><b>mock 接入</b>：P1 用最小 mock <code>RulePlugin</code>/<code>IEvaluator</code> 证明只注册不改调用方即可接入。</li><li><b>mock 引擎</b>：P2 用 mock <code>SearchEngine</code> 证明服务只按注册表选择，不改服务/协议。</li><li><b>后端替换</b>：P4 换 ONNX Runtime CPU/GPU 或其他后端，搜索结果在容差内一致。</li><li><b>协议回放</b>：旧消息回放、双版本客户端同连一服务、能力协商未知能力降级。</li></ul></div>
+  <div class="note-card todo"><h3>接口冻结前仍是建议</h3><ul><li>方法签名/参数顺序/错误码/字段名与版本常量是设计建议，P1 评审冻结。</li><li>注册表的具体数据结构与查询 API 同样在 P1 冻结；但“内置注册先行、外置/动态预留”的方向已定。</li><li>任何新增端口必须按 §3 矩阵补齐四列：机制、接口、版本策略、兼容测试。</li></ul></div>
+</div>
+
+<!-- ============ 5 ============ -->
+<div class="section-h" id="versioning"><h2>5 · 版本兼容与弃用治理</h2><span>Versioning · Compatibility · Deprecation</span></div>
+<p class="section-lede">
+  每个制品独立版本：核心/协议/规则插件/搜索引擎/评估器/推理后端/模型/数据集/棋谱。原则：<b>只加可选字段为兼容；语义/默认行为变化升主版本；规则语义变化升 <code>rule_version</code>；哈希/编码变化升 <code>hash_version</code>/<code>input_encoding_version</code></b>。变更生命周期：提出新方案 → 确认扩展点 → 外层适配器 → 契约/Golden/回归 → 注册/能力声明 → 版本化暴露/灰度 → 兼容矩阵/弃用 → 移除；门禁不过则回到实现。
+</p>
+<div class="canvas">
+<svg class="diagram" viewBox="0 0 1360 280" role="img" aria-label="变更生命周期：1 提出新方案（新 UI/规则/搜索/评估器/后端/协议）；2 确认扩展点（接口/能力/版本/归属）；3 外层适配器（不改核心与其他层）；4 契约 + Golden + 回归测试；5 注册 / 声明能力（PluginRegistry、id/version/capabilities）；6 协议/配置版本化暴露（可选字段、能力协商、特性开关灰度）；7 兼容矩阵记录（deprecated → 兼容期 → 移除）；第 4 步不过门禁回到第 3 步。">
+  <text class="ttl" x="24" y="26">变更生命周期：新方案只在外部接入，按版本与门禁演进</text>
+  <text class="hint" x="1336" y="26" text-anchor="end">设计文档 v1.1 · B.4.4-11 / B.4.6</text>
+
+  <rect class="bx target" x="20" y="70" width="170" height="120" rx="9"/>
+  <text class="bt" x="34" y="94">1 · 提出新方案</text>
+  <text class="bs" x="34" y="118">新 UI / 规则 / 搜索</text>
+  <text class="bs" x="34" y="136">评估器 / 后端 / 协议</text>
+  <text class="bs" x="34" y="154">列出目标与约束</text>
+
+  <rect class="bx target" x="206" y="70" width="190" height="120" rx="9"/>
+  <text class="bt" x="220" y="94">2 · 确认扩展点</text>
+  <text class="bs" x="220" y="118">接口 / 能力 / 版本</text>
+  <text class="bs" x="220" y="136">归属与所有权</text>
+  <text class="bs" x="220" y="154">选最小稳定边界</text>
+
+  <rect class="bx target" x="412" y="70" width="170" height="120" rx="9"/>
+  <text class="bt" x="426" y="94">3 · 外层适配器</text>
+  <text class="bs" x="426" y="118">不改核心</text>
+  <text class="bs" x="426" y="136">不改其他层</text>
+  <text class="bs" x="426" y="154">代码只加在外层</text>
+
+  <rect class="bx target" x="598" y="70" width="170" height="120" rx="9"/>
+  <text class="bt" x="612" y="94">4 · 契约 + 门禁</text>
+  <text class="bs" x="612" y="118">conformance 测试</text>
+  <text class="bs" x="612" y="136">Golden / 回归基线</text>
+  <text class="bs" x="612" y="154">不过门禁 → 回 3</text>
+
+  <rect class="bx target" x="784" y="70" width="160" height="120" rx="9"/>
+  <text class="bt" x="798" y="94">5 · 注册 / 声明</text>
+  <text class="bs" x="798" y="118">PluginRegistry</text>
+  <text class="bs" x="798" y="136">id / version / cap.</text>
+  <text class="bs" x="798" y="154">能力可被查询</text>
+
+  <rect class="bx target" x="960" y="70" width="180" height="120" rx="9"/>
+  <text class="bt" x="974" y="94">6 · 版本化暴露</text>
+  <text class="bs" x="974" y="118">协议/配置可选字段</text>
+  <text class="bs" x="974" y="136">能力协商</text>
+  <text class="bs" x="974" y="154">特性开关灰度</text>
+
+  <rect class="bx target" x="1156" y="70" width="184" height="120" rx="9"/>
+  <text class="bt" x="1170" y="94">7 · 兼容 / 弃用</text>
+  <text class="bs" x="1170" y="118">兼容矩阵记录</text>
+  <text class="bs" x="1170" y="136">deprecated 标记</text>
+  <text class="bs" x="1170" y="154">兼容期 → 移除</text>
+
+  <line class="ar" x1="190" y1="130" x2="204" y2="130"/>
+  <line class="ar" x1="396" y1="130" x2="410" y2="130"/>
+  <line class="ar" x1="582" y1="130" x2="596" y2="130"/>
+  <line class="ar" x1="768" y1="130" x2="782" y2="130"/>
+  <line class="ar" x1="944" y1="130" x2="958" y2="130"/>
+  <line class="ar" x1="1140" y1="130" x2="1154" y2="130"/>
+
+  <path class="ar-cancel" d="M683 190 V220 H497 V190"/>
+  <text class="note" x="590" y="241" text-anchor="middle">不过门禁 → 回到实现</text>
+  <text class="hint" x="24" y="268">缺一不合并：稳定接口 + 唯一 ID/版本 + 能力声明 + 契约/Golden 回归 + 文档/迁移说明。兼容矩阵随发布维护，弃用需至少一个次版本兼容期。</text>
+</svg>
+</div>
+<div class="tbl-wrap">
+<table class="t plain">
+<thead><tr><th>变更类型</th><th>版本动作</th><th>兼容要求</th></tr></thead>
+<tbody>
+<tr><td>新增可选字段 / 事件 / 命令 / 能力 / 注册项</td><td>次版本（+1）</td><td>旧读者忽略未知可选字段；旧客户端不发送新命令即可继续工作</td></tr>
+<tr><td>重命名 / 删除字段或命令、改变语义 / 默认行为</td><td>主版本（+1）</td><td>并行支持迁移窗口；能力协商门控；提供迁移指南与回放测试</td></tr>
+<tr><td>规则语义 / 默认口径变化</td><td><code>rule_version</code> +1（<code>config_hash</code> 变化）</td><td>旧棋谱/训练数据按旧规则版本复现；新默认生效需显式说明与迁移</td></tr>
+<tr><td>哈希 / 编码变化</td><td><code>hash_version</code> / <code>input_encoding_version</code> +1</td><td>缓存/数据集隔离；旧模型/旧数据不混用；必要时提供迁移或并行加载</td></tr>
+<tr><td>新算法 / 评估器 / 推理后端</td><td>注册项版本 +1（核心版本不必变）</td><td>通过注册表/能力发现；旧实现保留到弃用流程结束</td></tr>
+<tr><td>模型更新</td><td><code>model_version</code> +1</td><td>旧模型可并存/回滚；hash 校验；换模型不污染缓存</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============ 6 ============ -->
+<div class="section-h" id="roadmap"><h2>6 · 演进路线 P0–P5</h2><span>Roadmap · 可扩展性落到阶段</span></div>
+<p class="section-lede">
+  <b>验收里程碑（已定，决策记录 10）</b>：P0–P2 是第一个验收里程碑——可测试的规则内核 + 服务协议 + 经典 MCTS 基线；验收 = 单测全绿 + 固定局面/自我对弈回归 + 延迟/步数基准。UI 与 NN 在里程碑之后再分资源；接受分阶段重构、先不替换旧 UI。<b>当前状态：P0 实施暂缓</b>（先把架构页面、技术方案、演进方向与插件设计梳理清楚）；下面的路线是设计计划，不是已排期执行。
+</p>
+<div class="canvas">
+<svg class="diagram" viewBox="0 0 1360 280" role="img" aria-label="演进路线时间线：P0 现状冻结与基线（当前暂缓）→ P1 规则内核与基础层 → P2 应用服务与协议 → P3 新 UI 与迁移 → P4 AlphaZero NN → P5 发布与兼容治理。P0–P2 为第一个验收里程碑；每个阶段都有可扩展性交付。">
+  <path class="wire" d="M20 36 V44 M20 40 H668 M668 36 V44"/>
+  <text class="note decided" x="344" y="26" text-anchor="middle">第一个验收里程碑（已定）：P0–P2</text>
+  <path class="wire" d="M692 36 V44 M692 40 H1116 M1116 36 V44"/>
+  <text class="note" x="904" y="26" text-anchor="middle">里程碑之后再分资源（P3 / P4）</text>
+
+  <rect class="bx target" x="20" y="60" width="200" height="188" rx="9"/>
+  <text class="bt" x="32" y="84">P0 · 现状冻结</text>
+  <text class="tag todo" x="210" y="84" text-anchor="end">当前暂缓</text>
+  <text class="bs" x="32" y="106">可复现构建 / 冒烟 / 基准</text>
+  <text class="bs" x="32" y="124">记录旧行为作对照</text>
+  <text class="bs" x="32" y="142">规则 / 超时口径已定稿</text>
+  <text class="bs" x="32" y="160">旧 bug 只作基线（决策 4/8）</text>
+  <text class="bs" x="32" y="178">不新增契约；不影响架构决策</text>
+  <text class="bs" x="32" y="196">P0 实施当前暂缓</text>
+  <text class="bs" x="32" y="214">可扩展性：保留旧行为证据</text>
+  <text class="bs" x="32" y="232">不把旧 bug 当目标</text>
+
+  <rect class="bx target" x="244" y="60" width="200" height="188" rx="9"/>
+  <text class="bt" x="256" y="84">P1 · 规则内核</text>
+  <text class="bs" x="256" y="106">Position / RuleSet / RuleConfig</text>
+  <text class="bs" x="256" y="124">SearchConfig / IEvaluator /</text>
+  <text class="bs" x="256" y="142">SearchEngine 接口 + api_version</text>
+  <text class="bs" x="256" y="160">RulePlugin 注册表（内置）</text>
+  <text class="bs" x="256" y="178">Golden / 属性测试</text>
+  <text class="bs" x="256" y="196">rule_id / version / config_hash</text>
+  <text class="bs" x="256" y="214">hash_version + encoding_version</text>
+  <text class="bs" x="256" y="232">可扩展性：首批契约冻结</text>
+
+  <rect class="bx target" x="468" y="60" width="200" height="188" rx="9"/>
+  <text class="bt" x="480" y="84">P2 · 服务 + 协议</text>
+  <text class="bs" x="480" y="106">GameService / Session / SearchJob</text>
+  <text class="bs" x="480" y="124">ClassicMctsEngine 基线</text>
+  <text class="bs" x="480" y="142">协议 v1 + 能力协商</text>
+  <text class="bs" x="480" y="160">规则/搜索/评估/后端/codec 注册表</text>
+  <text class="bs" x="480" y="178">SearchConfig 公共 + 专属</text>
+  <text class="bs" x="480" y="196">GameRecord v1</text>
+  <text class="bs" x="480" y="214">legacy 适配器</text>
+  <text class="bs" x="480" y="232">可扩展性：协议/注册表/回放</text>
+
+  <rect class="bx target" x="692" y="60" width="200" height="188" rx="9"/>
+  <text class="bt" x="704" y="84">P3 · 新 UI + 迁移</text>
+  <text class="bs" x="704" y="106">TS + Canvas 2D 前端</text>
+  <text class="bs" x="704" y="124">Tauri / Electron 壳</text>
+  <text class="bs" x="704" y="142">设置 / 悔棋 / 提示 / 分析 / 棋谱</text>
+  <text class="bs" x="704" y="160">只经协议 + 能力协商</text>
+  <text class="bs" x="704" y="178">旧 UI 并存 → 退役</text>
+  <text class="bs" x="704" y="196">E2E + 协议录制回放</text>
+  <text class="bs" x="704" y="214">3D：UI 可选模块（P3+）</text>
+  <text class="bs" x="704" y="232">可扩展性：UI 与引擎可独立升级</text>
+
+  <rect class="bx target" x="916" y="60" width="200" height="188" rx="9"/>
+  <text class="bt" x="928" y="84">P4 · AlphaZero NN</text>
+  <text class="bs" x="928" y="106">IEvaluator + InferenceBackend</text>
+  <text class="bs" x="928" y="124">ModelRegistry（id/hash/版本）</text>
+  <text class="bs" x="928" y="142">Python/PyTorch 离线训练</text>
+  <text class="bs" x="928" y="160">ONNX 导出 + 竞技场</text>
+  <text class="bs" x="928" y="178">数据 / 模型格式版本化</text>
+  <text class="bs" x="928" y="196">回退 ClassicMCTS + 上报</text>
+  <text class="bs" x="928" y="214">可扩展性：训练/推理解耦</text>
+  <text class="bs" x="928" y="232">后端可换</text>
+
+  <rect class="bx target" x="1140" y="60" width="200" height="188" rx="9"/>
+  <text class="bt" x="1152" y="84">P5 · 发布 / 治理</text>
+  <text class="bs" x="1152" y="106">兼容矩阵 + 弃用流程</text>
+  <text class="bs" x="1152" y="124">打包/签名/许可/模型卡</text>
+  <text class="bs" x="1152" y="142">CI 门禁（契约/Golden/兼容）</text>
+  <text class="bs" x="1152" y="160">持续运维 / 回归</text>
+  <text class="bs" x="1152" y="178">后续 backlog</text>
+  <text class="bs" x="1152" y="196">（开局/alpha-beta/在线等）</text>
+  <text class="bs" x="1152" y="214">可扩展性：兼容矩阵落地</text>
+  <text class="bs" x="1152" y="232">持续治理</text>
+
+  <line class="ar" x1="220" y1="150" x2="242" y2="150"/>
+  <line class="ar" x1="444" y1="150" x2="466" y2="150"/>
+  <line class="ar" x1="668" y1="150" x2="690" y2="150"/>
+  <line class="ar" x1="892" y1="150" x2="914" y2="150"/>
+  <line class="ar" x1="1116" y1="150" x2="1138" y2="150"/>
+
+  <text class="hint" x="24" y="270">时间估算为粗量级（P0 1–2 周、P1 2–4 周、P2 2–3 周、P3 3–6 周、P4 数周~数月、P5 持续），取决于资源与算力；P3/P4 可在 P1/P2 后并行准备。当前 P0 实施暂缓。</text>
+</svg>
+</div>
+<div class="tbl-wrap">
+<table class="t plain">
+<thead><tr><th>阶段</th><th>关键交付（摘要）</th><th>可扩展性交付（B.4）</th><th>验证 / 门禁</th></tr></thead>
+<tbody>
+<tr><td><b>P0</b> 现状冻结与基线<br>（1–2 周；当前暂缓）</td><td>可复现构建 / 冒烟 / 基准；记录旧行为作对照；规则/超时口径已定稿。</td><td>旧行为只作基线证据（旧 timeout 约 31 秒、活四判胜等只对照）；不新增契约。</td><td>核心可一键构建 + 至少一个 headless 驱动；基准数据留档；关键行为特征用例固定。</td></tr>
+<tr><td><b>P1</b> 规则内核与基础层<br>（2–4 周）</td><td><code>five_core</code>、<code>RuleSet/RuleConfig</code>、默认自由五子棋、Golden/属性测试、CLI 自对弈工具。</td><td>冻结首批契约与 <code>api_version</code>；<code>RulePlugin</code> 注册表（内置）；<code>rule_id/version/config_hash</code>；<code>hash_version/input_encoding_version</code>；mock 规则/评估器只注册即可接入。</td><td>规则测试全绿；随机对局无非法状态；金色棋型/局面符合约定；性能不退化；扩展性验证 + 固定哈希向量。</td></tr>
+<tr><td><b>P2</b> 应用服务、会话、线程与协议<br>（2–3 周）</td><td>线程安全 <code>GameService/Session + SearchJob</code>；<code>ClassicMctsEngine</code>；协议 v1；注册表；legacy 适配器。</td><td>协议 v1 + 能力协商 + 错误码/未知字段策略；规则/搜索/评估/后端/codec 注册表；<code>SearchConfig</code> 公共 + 引擎专属命名空间；<code>GameRecord</code> v1。</td><td>协议契约/E2E；TSAN/ASAN；固定预算 seed 可复现；mock <code>SearchEngine</code> 只注册即接入；旧协议消息回放；能力协商降级。</td></tr>
+<tr><td><b>P3</b> 新 UI 与旧 UI 迁移<br>（3–6 周，可并行）</td><td>Web 前端（Canvas 2D）、设置/对局面板、Tauri/Electron 壳、Playwright E2E、旧 UI 冻结/退役计划。</td><td>UI 只经协议；能力协商驱动面板/字段；3D 为 UI 内部可选模块；旧协议客户端仍可用；新旧 UI 可同连一服务。</td><td>E2E 绿色；协议契约；Windows 首要手测；3D 可选帧率基准；录制协议/mock 服务跑 UI；切换 2D/3D 不改规则/搜索。</td></tr>
+<tr><td><b>P4</b> AlphaZero NN 接入<br>（数周~数月，按算力）</td><td>IEvaluator + ONNX、PuctMcts、Python/PyTorch 训练工程、竞技场、至少一个验证模型、难度档接入。</td><td>IEvaluator（批量/缓存/线程安全/能力）；<code>InferenceBackend</code> + <code>ModelRegistry</code>；版本化数据契约/模型卡；训练与推理解耦；不可用自动回退。</td><td>seed 可复现；竞技场胜率/Elo 与置信区间；CPU/GPU 推理 P50/P95；非法/禁手动作零出现；模型 hash/损坏/不兼容回退；后端 A/B。</td></tr>
+<tr><td><b>P5</b> 发布、运维与持续改进<br>（持续）</td><td>版本/协议/规则/模型清单与兼容矩阵；发布包；CI/CD 门禁；可观测性；文档；后续 backlog。</td><td>兼容矩阵 + 弃用流程落地；契约/conformance/兼容回放进入 CI；特性开关可回滚。</td><td>干净机器安装运行；升级/回滚；模型/规则版本并存；回归与基准阈值；发布检查单。</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============ 7 ============ -->
+<div class="section-h" id="decisions"><h2>7 · 已拍板决策摘要（Q1–Q10）</h2><span>Decisions · 2026-12-27</span></div>
+<p class="section-lede">
+  用户已逐条同意设计文档 F 节 Q1–Q10 的推荐方案，并强调“目标架构随演进支撑未来技术方案拓展”。以下为定稿摘要；完整落地说明见设计文档「<b>决策记录（2026-12-27，已拍板）</b>」。
+</p>
+<div class="cards">
+  <div class="card decided"><h3>1 · 目标平台 <span class="badge decided">已定</span></h3><ul><li>Windows 桌面优先（Win10/11）+ Web 前端。</li><li>内核与协议保持跨平台，macOS/Linux 作为后续可移植目标。</li><li><b>MVP 不做移动端、不做在线服务</b>。</li></ul></div>
+  <div class="card decided"><h3>2 · UI / 3D <span class="badge decided">已定</span></h3><ul><li>TypeScript + Canvas 2D 先把 2D 棋盘做扎实。</li><li>桌面壳优先 <b>Tauri</b>（需接受 Rust 工具链），备选 <b>Electron</b>。</li><li>3D（Three.js/WebGL/WebGPU，调显卡渲染）作为 <b>P3+ 可选增强</b>，不阻塞规则/AI。</li></ul></div>
+  <div class="card decided"><h3>3 · 算力 / 训练 <span class="badge decided">已定</span></h3><ul><li>离线 Python/PyTorch 训练，<b>按需租云 GPU</b>（当前机器无 NVIDIA GPU）。</li><li>推理 C++ + ONNX Runtime，<b>CPU 优先保证可运行、GPU 可选</b>。</li><li>短期无算力先做经典 MCTS；AlphaZero 先小模型闭环再放大。</li></ul></div>
+  <div class="card decided"><h3>4 · 规则 <span class="badge decided">已定</span></h3><ul><li>默认标准自由五子棋：15×15、黑先、<b>恰好连五为胜</b>、满盘和棋、无禁手。</li><li>现有 <code>over()</code> 的“活四判胜”<b>修正为只认连五</b>。</li><li>连珠禁手（长连/四四/三三，<b>禁手判负</b>）、Swap2 等开局、可变棋盘/胜利长度做为<b>规则插件后续增量</b>。</li></ul></div>
+  <div class="card decided"><h3>5 · 经典 MCTS 与强度 <span class="badge decided">已定</span></h3><ul><li>保留经典 MCTS 作<b>低/中难度档</b>与<b>无 NN/模型不可用回退</b>。</li><li>高/大师档用 <b>AlphaZero 风格 PUCT-MCTS + 策略/价值网络</b>。</li><li>alpha-beta 先不做、后续可选；近期强度目标：能陪普通业余爱好者下、有胜负压力；竞赛级等训练成熟后再追。</li></ul></div>
+  <div class="card decided"><h3>6 · 计算深度自定义 <span class="badge decided">已定</span></h3><ul><li>高级设置暴露：思考时间、最大模拟次数、最大深度上限、线程数、模型。</li><li>MCTS 下注明<b>深度是上限而非固定深度</b>；难度档 = 参数预设并设安全上限。</li><li>固定步数深度（alpha-beta）先不承诺。</li></ul></div>
+  <div class="card decided"><h3>7 · 功能范围 <span class="badge decided">已定</span></h3><ul><li>P1–P3 先做单机对弈 + 设置 + 悔棋 + 提示 + 基本棋谱/复盘分析。</li><li>SGF/棋谱导入导出可在 P2/P3 顺手做。</li><li>在线对战、排行榜、账号、观战、远程 AI 留到后续独立阶段，<b>协议层预留接口</b>。</li></ul></div>
+  <div class="card decided"><h3>8 · 旧 UI / 行为兼容 <span class="badge decided">已定</span></h3><ul><li><b>新 UI 为主</b>；旧 Qt/GDI 只在迁移期作 legacy 参考、新 UI 稳定后退役。</li><li>旧 C API 留<b>兼容适配层</b>过渡。</li><li><b>不保留旧 bug 行为</b>（约 31 秒 timeout 语义、活四判胜等按修正后语义走）。</li></ul></div>
+  <div class="card decided"><h3>9 · 发布 / 安全 / 许可 <span class="badge decided">已定</span></h3><ul><li>本地优先；引擎服务只绑 <code>127.0.0.1</code> + token/Origin 校验，或子进程 stdio 不开端口。</li><li>默认不收集遥测；模型带版本与校验和、可随包或按需下载。</li><li>Tauri/Electron/ONNX Runtime 许可可接受；Qt 若保留需确认 LGPL/商业；接受 Rust 工具链则用 Tauri，否则 Electron。</li></ul></div>
+  <div class="card decided"><h3>10 · 团队 / 时间 / 验收 <span class="badge decided">已定</span></h3><ul><li><b>P0–P2 为第一个验收里程碑</b>：可测试的规则内核 + 服务协议 + 经典 MCTS 基线。</li><li>验收 = 单测全绿 + 固定局面/自我对弈回归 + 延迟/步数基准。</li><li>UI 与 NN 在里程碑后再分资源；接受分阶段重构、先不替换旧 UI。</li></ul></div>
+</div>
+
+<!-- ============ 8 ============ -->
+<div class="section-h" id="pending"><h2>8 · 候选 / 待定清单</h2><span>Open · 不是架构方向未定</span></div>
+<p class="section-lede">
+  Q1–Q10 与扩展机制已定稿；下面只列<b>后续可选</b>的候选与<b>数值 / 细节待冻结</b>的待定项。它们不阻塞架构梳理，也不改变顶层分层与扩展点设计。
+</p>
+<div class="notes">
+  <div class="note-card cand">
+    <h3>候选（后续可选 / 待验证） <span class="badge cand">候选</span></h3>
+    <ul>
+      <li><b>alpha-beta 搜索</b>：先不做、后续可选；作为新的 <code>SearchEngine</code> 注册，提供固定步数深度与战术验证能力。</li>
+      <li><b>推理后端</b>：LibTorch、Python 推理服务、其他实现；作为 <code>InferenceBackend</code> 候选适配器。</li>
+      <li><b>外部引擎</b>：KataGo 风格/其他引擎，作为 <code>IEvaluator</code> 外部进程适配器；不改变搜索/协议。</li>
+      <li><b>动态 / 外置插件加载</b>：方向是独立进程 + 版本化协议；进程内动态加载需受信任来源与 ABI/崩溃隔离评估。</li>
+      <li><b>3D 范围</b>：Three.js/WebGL/WebGPU 场景/模型/动画；P3+ 可选增强，按需评估。</li>
+      <li><b>SGF / 棋谱导入导出</b>：P2/P3 顺手做，作为 codec/导出适配器；范围后续定。</li>
+    </ul>
+  </div>
+  <div class="note-card todo">
+    <h3>待定（数值 / 细节待冻结） <span class="badge todo">待定</span></h3>
+    <ul>
+      <li><b>难度档数值</b>：各档时间/模拟数/线程数/预算，待基准测试调优；当前表内数值只是示例。</li>
+      <li><b>接口与 schema 细节</b>：接口名、方法签名、版本常量、JSON 字段名、错误码枚举，P1/P2 设计评审冻结。</li>
+      <li><b>进度节流频率</b>：<code>thinking</code> 合并发送频率可配；具体默认值待基准/体验测试。</li>
+      <li><b>模型下载 UX</b>：随包 / 按需下载的交互与缓存策略；版本/校验和/许可已定。</li>
+      <li><b>macOS / Linux 移植时间</b>：作为后续可移植目标；不在 MVP 验收范围。</li>
+      <li><b>云 GPU 预算 / 提供方</b>：按需租用；具体规模与训练时长按算力实测决定。</li>
+    </ul>
+  </div>
+  <div class="note-card decided">
+    <h3>已定的边界（不做 / 后置） <span class="badge decided">已定</span></h3>
+    <ul>
+      <li><b>MVP 不做</b>：移动端、在线服务（在线对战/排行榜/账号/观战/远程 AI）、默认规则下的禁手/开局/可变棋盘（后续插件）。</li>
+      <li><b>不保留</b>：旧 bug 行为（活四判胜、约 31 秒 timeout 语义）、全局单例/ detached 线程路径。</li>
+      <li><b>不直接做</b>：不受信任原生 DLL 进程内加载；UI 脚本改规则绕过搜索/训练。</li>
+      <li><b>当前不实施</b>：P0 暂缓（先完成架构页面、技术方案、演进方向与插件设计梳理）；这不是取消决策。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============ 9 ============ -->
+<div class="section-h" id="sources"><h2>9 · 来源与说明</h2><span>Sources &amp; Notes</span></div>
+<div class="sources">
+  <div class="src" style="--c: var(--decided)">
+    <h3>决策与原则依据</h3>
+    <ul>
+      <li>设计文档 <b>v1.1</b>：<code>D:\Develop\github\_team\reports\five-architecture-and-tech-plan.md</code>，2026-12-27；含「决策记录（2026-12-27，已拍板）」（Q1–Q10）、B.4 可扩展与演进架构、E 分阶段路线。</li>
+      <li>用户强调的硬性原则：<b>目标架构本身要随演进支撑未来技术方案的拓展（可扩展性/演进性是一等公民）</b>；本页把 B.4 的机制（端口/注册表/版本/能力协商/契约测试/弃用）作为主结构。</li>
+      <li>当前阶段：<b>P0 实施暂缓</b>（用户要求先把架构页面、技术方案、演进方向与插件设计梳理清楚）；本页为设计蓝图，不是已实现代码。</li>
+    </ul>
+  </div>
+  <div class="src" style="--c: var(--target)">
+    <h3>目标 / 设计建议 / 待定</h3>
+    <ul>
+      <li>设计文档 v1.1：B.4.1 演进不变量、B.4.2 扩展架构图、B.4.3 扩展维度总表、B.4.4 各扩展点细则、B.4.5 版本与兼容策略总则、B.4.6 演进性验证；B.2/B.3 分层；C 串联；D 选型；E 路线；G 迁移。</li>
+      <li><b>已定</b>：平台、UI/3D、算力/训练、规则口径、经典 MCTS 与强度、深度自定义、功能范围、旧 UI 兼容、发布/安全/许可、验收里程碑。</li>
+      <li><b>目标</b>：端口与适配器扩展架构、版本化数据/协议、ModelRegistry、PluginRegistry、测试/弃用机制；入口与实现来自 B.4。</li>
+      <li><b>候选</b>：alpha-beta、LibTorch/Python 后端、外部引擎、动态加载、3D 范围等；<b>待定</b>：数值、接口/schema 细节/节流频率等，P1/P2 冻结。</li>
+      <li>参考风格：<code>cpp-ipc/docs/architecture/v2-target.html</code>、<code>layers.html</code>、<code>interactions.html</code> 与 <code>capy/docs/architecture</code> 的深色 HTML 架构页；本组页面自包含（无 script、无外链、无外部字体依赖）。</li>
+      <li>本组 HTML 仅新增于 <code>Monte-Carlo/five/docs/architecture/</code>；未改源码/README，未提交、未 push；截图与验证说明在 <code>_team/reports/five-architecture-html/</code>。</li>
+    </ul>
+  </div>
+</div>
+
+<footer>
+  <span>five · architecture blueprint · plugins.html · v0.1 draft · 2026-12-27</span>
+  <span>BASIS design doc v1.1 · master 35afccd · <a href="index.html">index</a> · <a href="layers.html">layers</a> · <a href="flows.html">flows</a></span>
+</footer>
+
+</div>
+</body>
+</html>
