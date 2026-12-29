@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>five · P3 设计评审包 v0.2 — 评审看板</title>
+<meta name="description" content="five 五子棋 P3 设计评审看板 v0.2：协议 v1（schema 1.0.1）对齐、待拍板清单、状态与文案、P3a/P3b 范围、3D 评估">
+<!--
+  five · P3 设计评审包 v0.2 — 评审看板（单文件、无外部依赖）
+  说明：本文件是设计评审材料，不是生产前端；所有界面示例中的数值均为示意，真实实现只显示协议数据。
+  完整文档：../five-p3-design-review-v0.2.md · 状态机图：../diagrams/p3-state-machine-v0.2.svg
+-->
+<style>
+:root {
+  --bg: #F2ECDF;
+  --paper: #FAF6EE;
+  --panel: rgba(253, 250, 244, .86);
+  --line: rgba(94, 72, 44, .16);
+  --line-strong: rgba(94, 72, 44, .26);
+  --text: #2B2520;
+  --body: #5F5344;
+  --muted: #7A6E5E;
+  --faint: #A29682;
+  --accent: #B23A2C;
+  --accent-dark: #8E2A1F;
+  --accent-soft: rgba(178, 58, 44, .085);
+  --ok: #4E7A56;
+  --ok-soft: rgba(78, 122, 86, .09);
+  --warn: #B7791F;
+  --warn-soft: rgba(183, 121, 31, .09);
+  --info: #5C6B7A;
+  --info-soft: rgba(92, 107, 122, .08);
+  --gold: #B8893A;
+  --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+  --sans: "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; color: var(--text); font-family: var(--sans); line-height: 1.65;
+  background:
+    radial-gradient(1100px 760px at 12% -12%, #FBF7EE 0%, rgba(251, 247, 238, 0) 56%),
+    radial-gradient(900px 700px at 102% 110%, #E3D6BF 0%, rgba(227, 214, 191, 0) 60%),
+    linear-gradient(152deg, #F2ECDF 0%, #EAE2D2 100%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .45;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.32 0 0 0 0 0.22 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+code { font-family: var(--mono); font-size: .86em; background: rgba(94, 72, 44, .075); padding: 1px 5px; border-radius: 4px; color: #3F372E; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+ul { list-style: none; padding: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.page { position: relative; z-index: 1; max-width: 1360px; margin: 0 auto; padding: 38px 36px 84px; display: grid; grid-template-columns: 226px minmax(0, 1fr); gap: 38px; }
+.rail { position: sticky; top: 32px; align-self: start; }
+.rail-top { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+.seal { width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; flex: none; background: linear-gradient(145deg, #C24837, #9B2F23); color: #FBF1E2; font-family: var(--serif); font-weight: 900; font-size: 23px; box-shadow: 0 3px 8px rgba(140, 40, 28, .28), inset 0 0 0 1px rgba(255, 230, 200, .28); }
+.rail-title { font-family: var(--serif); font-weight: 900; font-size: 20px; line-height: 1.15; }
+.rail-sub { font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; color: var(--faint); margin-top: 2px; }
+.rail nav { display: flex; flex-direction: column; gap: 2px; margin-bottom: 18px; }
+.rail nav a { display: flex; align-items: baseline; gap: 8px; padding: 7px 10px; border-radius: 9px; color: var(--muted); font-size: 12.5px; letter-spacing: .01em; }
+.rail nav a::before { content: attr(data-n); font-family: var(--mono); font-size: 9.5px; color: var(--faint); letter-spacing: .04em; }
+.rail nav a:hover { background: rgba(94, 72, 44, .06); color: var(--text); text-decoration: none; }
+.rail-links { display: flex; flex-direction: column; gap: 5px; padding: 12px 0 0; border-top: 1px dashed var(--line-strong); }
+.rail-links a { font-size: 12px; color: var(--accent); display: inline-flex; gap: 6px; align-items: center; }
+.rail-note { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--line-strong); font-family: var(--mono); font-size: 9.8px; line-height: 1.85; color: var(--faint); }
+
+main { min-width: 0; }
+.hero { border-bottom: 1px solid var(--line-strong); padding-bottom: 24px; }
+.kicker { font-family: var(--mono); font-size: 11.5px; letter-spacing: .18em; color: var(--accent); text-transform: uppercase; }
+.hero h1 { font-family: var(--serif); font-weight: 900; font-size: clamp(34px, 4vw, 48px); line-height: 1.1; letter-spacing: .01em; margin-top: 10px; }
+.hero h1 .ver { font-family: var(--mono); font-weight: 500; font-size: .44em; letter-spacing: .02em; color: var(--accent); margin-left: 10px; vertical-align: .28em; }
+.lede { margin-top: 14px; max-width: 860px; font-size: 14.5px; line-height: 1.8; color: var(--body); }
+.lede b { color: var(--text); font-weight: 600; }
+.hero-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 252, 245, .6); font-size: 11.5px; color: var(--muted); }
+.chip.accent { border-color: rgba(178, 58, 44, .3); color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.chip.ok { border-color: rgba(78, 122, 86, .3); color: #3F6A48; background: var(--ok-soft); }
+
+section { scroll-margin-top: 24px; }
+.sec { margin-top: 48px; }
+.sec-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.sec-num { font-family: var(--mono); font-size: 11.5px; letter-spacing: .14em; color: var(--accent); }
+.sec-head h2 { font-family: var(--serif); font-weight: 900; font-size: 28px; line-height: 1.25; letter-spacing: .01em; }
+.sec-head .tag { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--faint); letter-spacing: .06em; }
+.sec-lede { max-width: 880px; font-size: 13px; line-height: 1.8; color: var(--muted); margin-bottom: 16px; }
+.sec-lede b { color: var(--text); font-weight: 600; }
+.subhead { display: flex; align-items: baseline; gap: 9px; margin: 22px 0 9px; }
+.subhead h3 { font-family: var(--serif); font-size: 17px; font-weight: 900; }
+.subhead span { font-family: var(--mono); font-size: 10px; color: var(--faint); letter-spacing: .05em; }
+
+.pill { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 9.8px; line-height: 1.6; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; letter-spacing: .02em; }
+.pill.accent { color: #FDF6EA; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.pill.soft { color: var(--accent); background: var(--accent-soft); border-color: rgba(178, 58, 44, .25); }
+.pill.ok { color: #3F6A48; background: var(--ok-soft); border-color: rgba(78, 122, 86, .32); }
+.pill.warn { color: #855310; background: var(--warn-soft); border-color: rgba(183, 121, 31, .32); }
+.pill.bad { color: var(--accent-dark); background: rgba(178, 58, 44, .07); border-color: rgba(178, 58, 44, .3); }
+.pill.info { color: #485767; background: var(--info-soft); border-color: rgba(92, 107, 122, .28); }
+
+/* decision cards */
+.dec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dec { background: linear-gradient(180deg, rgba(253, 250, 244, .96), rgba(250, 246, 238, .9)); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 12px; padding: 14px 16px 13px; box-shadow: 0 12px 26px -22px rgba(70, 48, 22, .42); }
+.dec.wide { grid-column: 1 / -1; }
+.dec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
+.dec-id { font-family: var(--mono); font-weight: 700; font-size: 11px; color: var(--accent); }
+.dec h3 { font-family: var(--serif); font-weight: 900; font-size: 17px; line-height: 1.3; }
+.dec-head .pill { margin-left: auto; }
+.dec p { font-size: 12.2px; line-height: 1.72; color: var(--body); margin-top: 4px; }
+.dec p b { color: var(--text); font-weight: 600; }
+.dec .rec { margin-top: 8px; padding: 7px 9px; border-radius: 8px; background: rgba(178, 58, 44, .055); color: #3F372E; }
+.dec .impact { font-size: 11.5px; color: var(--muted); }
+
+/* tables */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: rgba(253, 250, 244, .7); }
+table { width: 100%; border-collapse: collapse; font-size: 12.3px; line-height: 1.65; }
+th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #5F5344; background: rgba(94, 72, 44, .055); border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px 12px; vertical-align: top; border-bottom: 1px solid rgba(94, 72, 44, .09); color: #453C32; }
+tr:last-child td { border-bottom: 0; }
+td b { color: var(--text); font-weight: 600; }
+td .pill { margin: 0 4px 3px 0; }
+.tbl-mini td, .tbl-mini th { padding: 8px 11px; }
+
+/* figure & event lines */
+.figure { background: #F6F0E4; border: 1px solid var(--line); border-radius: 14px; padding: 9px; margin: 10px 0 8px; box-shadow: 0 16px 32px -28px rgba(70, 48, 22, .45); }
+.figure a { display: block; }
+.figure img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.figcap { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 5px 2px; font-size: 11px; color: var(--faint); }
+.figcap a { color: var(--accent); }
+.events { margin: 12px 0; background: #2B2520; color: #F1E6D5; border-radius: 12px; padding: 14px 16px; font-family: var(--mono); font-size: 11.3px; line-height: 1.9; overflow-x: auto; box-shadow: 0 18px 34px -26px rgba(40, 26, 10, .7); }
+.events .c { color: #D98B7C; }
+.events .g { color: #9CC3A0; }
+.events .d { color: #9A8C77; }
+.events b { color: #FFF8EC; font-weight: 600; }
+.rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.rule { background: rgba(253, 250, 244, .72); border: 1px solid var(--line); border-radius: 11px; padding: 11px 13px; font-size: 12.2px; line-height: 1.7; color: var(--body); }
+.rule b { display: block; font-size: 12.5px; color: var(--text); margin-bottom: 2px; }
+.rule.warn { border-left: 3px solid var(--warn); }
+.rule.ok { border-left: 3px solid var(--ok); }
+.rule.info { border-left: 3px solid var(--info); }
+
+/* states */
+.states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.state { position: relative; background: linear-gradient(180deg, rgba(253, 250, 244, .97), rgba(249, 244, 235, .92)); border: 1px solid var(--line); border-radius: 14px; padding: 14px 15px 13px 18px; box-shadow: 0 14px 28px -24px rgba(70, 48, 22, .45); }
+.state::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 3px; background: var(--accent); }
+.state.ok::before { background: var(--ok); }
+.state.warn::before { background: var(--warn); }
+.state.info::before { background: var(--info); }
+.state-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
+.state .eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; color: var(--faint); }
+.state h3 { font-family: var(--serif); font-weight: 900; font-size: 21px; line-height: 1.25; }
+.state-sub { margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+.state-body { margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--line); font-size: 11.8px; line-height: 1.75; color: var(--body); }
+.state-body b { color: var(--text); font-weight: 600; }
+.kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; font-family: var(--mono); font-size: 10.8px; color: var(--body); }
+.kv span i { font-style: normal; color: var(--faint); }
+.cands { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; font-family: var(--mono); font-size: 10.5px; color: var(--body); }
+.cand { display: grid; grid-template-columns: 18px 34px minmax(0, 1fr) 34px; gap: 7px; align-items: center; }
+.cand .rk { width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; border: 1px solid var(--line); color: var(--muted); }
+.cand:first-child .rk { background: var(--accent); border-color: var(--accent); color: #FBF3E4; }
+.cand .track { height: 4px; border-radius: 2px; background: rgba(94, 72, 44, .1); overflow: hidden; }
+.cand .track i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #962D21, #B23A2C); }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.act { display: inline-flex; align-items: center; gap: 5px; font-size: 11.3px; font-weight: 600; padding: 5px 11px; border-radius: 8px; border: 1px solid rgba(94, 72, 44, .22); background: rgba(255, 252, 246, .7); color: var(--text); }
+.act.primary { background: linear-gradient(180deg, #BD4335, #A23428); border-color: #A23428; color: #FDF6EA; }
+.act.soft { background: var(--accent-soft); border-color: rgba(178, 58, 44, .26); color: var(--accent); }
+.act.ghost { background: transparent; color: var(--muted); border-color: transparent; }
+.act[data-disabled] { opacity: .45; }
+.state-foot { margin-top: 9px; font-size: 10.6px; line-height: 1.65; color: var(--faint); }
+.state-foot code { font-size: 10px; }
+.callout { display: flex; gap: 10px; padding: 11px 13px; border-radius: 11px; border: 1px solid rgba(183, 121, 31, .3); background: var(--warn-soft); color: #6B4A17; font-size: 12.2px; line-height: 1.7; margin: 12px 0; }
+.callout b { color: #55380E; }
+.callout.info { border-color: rgba(92, 107, 122, .28); background: var(--info-soft); color: #485767; }
+.callout.info b { color: #34424F; }
+.callout .ic { flex: none; width: 19px; height: 19px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; background: var(--warn); color: #FFF7E6; font-weight: 800; font-size: 11px; }
+.callout.info .ic { background: var(--info); }
+
+/* plans & deps */
+.plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.plan { border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(180deg, rgba(253, 250, 244, .95), rgba(249, 244, 235, .9)); padding: 16px 17px 14px; box-shadow: 0 16px 32px -28px rgba(70, 48, 22, .45); }
+.plan.a { border-top: 3px solid var(--accent); }
+.plan.b { border-top: 3px solid var(--ok); }
+.plan-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.plan h3 { font-family: var(--serif); font-weight: 900; font-size: 22px; line-height: 1.2; }
+.plan-top .pill { margin-left: auto; }
+.plan-lede { font-size: 11.8px; color: var(--muted); margin-top: 3px; }
+.plan ul { display: flex; flex-direction: column; gap: 5px; margin-top: 11px; }
+.plan li { position: relative; padding-left: 14px; font-size: 12px; line-height: 1.68; color: var(--body); }
+.plan li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); opacity: .68; }
+.plan.b li::before { background: var(--ok); }
+.plan li b { color: var(--text); font-weight: 600; }
+.plan .exit { margin-top: 11px; padding: 8px 10px; border-radius: 8px; background: rgba(94, 72, 44, .05); font-size: 11.4px; line-height: 1.68; color: var(--body); }
+.plan .exit b { color: var(--text); }
+.deps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.dep { border: 1px solid var(--line); border-radius: 11px; background: rgba(253, 250, 244, .72); padding: 10px 12px; font-size: 11.4px; line-height: 1.65; color: var(--body); }
+.dep b { display: block; font-size: 12px; color: var(--text); margin: 3px 0 1px; }
+.dep .pill { margin-bottom: 2px; }
+
+/* 3d */
+.three { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tcard { border: 1px solid var(--line); border-radius: 12px; background: rgba(253, 250, 244, .72); padding: 12px 14px; font-size: 12.2px; line-height: 1.72; color: var(--body); }
+.tcard h3 { font-family: var(--serif); font-size: 16px; font-weight: 900; color: var(--text); margin-bottom: 4px; display: flex; align-items: center; gap: 7px; }
+.tcard b { color: var(--text); font-weight: 600; }
+.recommend { display: flex; align-items: center; gap: 12px; margin: 12px 0; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(178, 58, 44, .22); background: var(--accent-soft); color: #4B302A; font-size: 12.6px; line-height: 1.7; }
+.recommend .seal-sm { width: 34px; height: 34px; flex: none; border-radius: 6px; display: grid; place-items: center; border: 1.5px solid var(--accent); color: var(--accent); font-family: var(--serif); font-weight: 900; font-size: 18px; transform: rotate(-4deg); }
+.recommend b { color: var(--text); }
+
+/* evidence & footer */
+.evidence { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ev { border: 1px solid var(--line); border-radius: 12px; background: rgba(253, 250, 244, .72); padding: 12px 14px; font-size: 12px; line-height: 1.75; color: var(--body); }
+.ev h3 { font-family: var(--serif); font-size: 15.5px; font-weight: 900; color: var(--text); margin-bottom: 3px; }
+.ev code { font-size: 10.5px; word-break: break-all; }
+.ev a { font-weight: 600; }
+.files { display: flex; flex-direction: column; gap: 4px; margin-top: 5px; }
+.files a { display: inline-flex; gap: 7px; align-items: baseline; font-size: 12px; }
+.files a::before { content: "↗"; font-family: var(--mono); font-size: 10px; color: var(--faint); }
+footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--line-strong); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-family: var(--mono); font-size: 10px; line-height: 1.8; color: var(--faint); }
+
+@media (max-width: 1080px) {
+  .page { grid-template-columns: 1fr; gap: 20px; padding: 28px 22px 64px; }
+  .rail { position: static; }
+  .rail nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .rail nav a { padding: 5px 9px; background: rgba(255, 252, 245, .5); border: 1px solid var(--line); }
+  .rail-links { flex-direction: row; flex-wrap: wrap; gap: 10px; border-top: 0; padding-top: 6px; }
+  .rail-note { border-top: 0; margin-top: 6px; padding-top: 0; }
+}
+@media (max-width: 820px) {
+  .dec-grid, .states, .plans, .rules, .three, .evidence { grid-template-columns: 1fr; }
+  .deps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kv { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+@media print {
+  body { background: #fff; }
+  body::before { display: none; }
+  .rail { display: none; }
+  .page { display: block; max-width: none; padding: 0; }
+  .state, .dec, .plan, .tcard { break-inside: avoid; box-shadow: none; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <aside class="rail" aria-label="目录与关联材料">
+    <div class="rail-top">
+      <div class="seal" aria-hidden="true">五</div>
+      <div>
+        <div class="rail-title">five</div>
+        <div class="rail-sub">P3 DESIGN REVIEW · v0.2</div>
+      </div>
+    </div>
+    <nav aria-label="本页目录">
+      <a href="#decisions" data-n="01">待拍板清单</a>
+      <a href="#baseline" data-n="02">冻结协议基线</a>
+      <a href="#flow" data-n="03">状态与流转</a>
+      <a href="#states" data-n="04">关键状态与文案</a>
+      <a href="#coverage" data-n="05">I1–I10 对齐</a>
+      <a href="#scope" data-n="06">P3a / P3b 与依赖</a>
+      <a href="#three-d" data-n="07">3D 评估</a>
+      <a href="#evidence" data-n="08">交付与证据</a>
+    </nav>
+    <div class="rail-links">
+      <a href="../five-p3-design-review-v0.2.md">完整文档 v0.2 ↗</a>
+      <a href="../diagrams/p3-state-machine-v0.2.svg">状态机图 SVG ↗</a>
+      <a href="direction-a-ink.html">A 墨韵 Kaya 原型 ↗</a>
+      <a href="direction-b-studio.html">B 澄明 Studio 原型 ↗</a>
+      <a href="direction-c-instrument.html">C 玄夜 Instrument 原型 ↗</a>
+    </div>
+    <div class="rail-note">
+      协议 v1 · schema 1.0.1<br>
+      sha256 805bc128…fca634<br>
+      P2 交付头 09e1e1a · 前端 v0.4<br>
+      2026-12-27 · 待评审
+    </div>
+  </aside>
+
+  <main>
+    <header class="hero">
+      <div class="kicker">FIVE · GOMOKU · P3 DESIGN REVIEW · v0.2</div>
+      <h1>P3 设计评审包<span class="ver">v0.2</span></h1>
+      <p class="lede">在已冻结的 <b>协议 v1（schema revision 1.0.1）</b> 上，把 v0.1 的视觉/交互方向落成可拍板的 P3：<b>待拍板清单、状态机、关键状态与文案、I1–I10 对齐、P3a/P3b 范围与依赖、3D 可选评估</b>。本页是评审看板，不是定稿，也不是生产前端实现。</p>
+      <div class="hero-chips">
+        <span class="chip accent">状态：待用户评审 / 拍板</span>
+        <span class="chip ok">推荐方向：A 墨韵 Kaya</span>
+        <span class="chip">2D 先行 · 3D = P3+ 可选</span>
+        <span class="chip">UI 只依赖协议 · 不复制规则</span>
+        <span class="chip">不写 five 实现 · 未安装依赖 · 未 push</span>
+      </div>
+    </header>
+
+    <!-- ================= 01 DECISIONS ================= -->
+    <section class="sec" id="decisions">
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>待拍板清单</h2>
+        <span class="tag">先看这里 · O1–O16</span>
+      </div>
+      <p class="sec-lede">编号延续 v0.1（O1–O13），新增 <b>O14（复盘不做实时分析）</b>、<b>O15（P3a 先行与 Rust/Tauri 资源）</b>、<b>O16（本地双人可选）</b>。每条给推荐默认与影响；<b>O5/O6 属于 UX 呈现确认，协议已定，不需要改协议</b>。</p>
+
+      <div class="dec-grid">
+        <article class="dec">
+          <div class="dec-head"><span class="dec-id">O1</span><h3>视觉方向</h3><span class="pill accent">推荐 A · 墨韵 Kaya</span></div>
+          <p>三套可评审方向：<b>A 墨韵 Kaya</b>（暖木棋盘 + 宣纸底 + 朱砂印章，宋体标题，长时段舒适、3D 材质延展最自然）、B 澄明 Studio（白工作室 + 钴蓝，工具感）、C 玄夜 Instrument（墨蓝深色 + 青色数据，分析仪表感）。</p>
+          <p class="rec"><b>建议：</b>选 A；B 的数据布局、C 的分析读数只作组件参考，不混成第四套主题。理由与原型见 v0.1 §3。</p>
+          <p class="impact"><b>影响：</b>决定令牌 v1.0、字体、组件与 3D 材质方向；<b>P3 开工前必须定</b>。</p>
+        </article>
+
+        <article class="dec">
+          <div class="dec-head"><span class="dec-id">O15</span><h3>P3 范围与资源</h3><span class="pill accent">批准 P3a 先行</span></div>
+          <p>P3 拆成 <b>P3a 2D 主链路</b>（浏览器 + 本机 WS，或 Node/stdio 开发脚本即可开工）与 <b>P3b 完整 P3</b>（悔棋、提示、复盘、a11y、壳打包）。本机 <b>Rust/rustup/cargo 未安装</b>，C: 仅约 13.4 GB；Node 24 / Chrome / WebView2 / MSVC 已就绪。</p>
+          <p class="rec"><b>建议：</b>立即批准 P3a Web 2D 先行；同时批准把 Rust 工具链装到 D: 以验证 Tauri 壳，失败或不批准则切 Electron（同一 Web 前端）。</p>
+          <p class="impact"><b>影响：</b>环境安装（需用户同意）、排期与包体路线；不批准 Rust 只推迟桌面壳，不阻塞 P3a。</p>
+        </article>
+
+        <article class="dec">
+          <div class="dec-head"><span class="dec-id">O14</span><h3>复盘是否包含实时分析</h3><span class="pill accent">推荐：P3 不做</span></div>
+          <p>P2 的 <b><code>analyze</code> 仍是 <code>unsupported</code></b>，当前引擎只有经典 MCTS；<code>get_record</code> 提供的是录制数据（棋谱、AI 着法候选 trace、search_stats），没有胜率曲线/全根每步 visits。</p>
+          <p class="rec"><b>建议：</b>P3 复盘只做 <b>录制数据回放 + 结果/规则/引擎信息 + AI 着法录制统计</b>；不显示“胜率 71%”“重新分析”等实时分析 UI；P4 启用后按能力动态显现。</p>
+          <p class="impact"><b>影响：</b>复盘面板范围；避免把 v0.1 示意数据误当 P3 交付。<b>P3 开工前确认</b>。</p>
+        </article>
+
+        <article class="dec">
+          <div class="dec-head"><span class="dec-id">O5</span><h3>取消 / 超时后的呈现</h3><span class="pill soft">协议已定 · 确认 UX</span></div>
+          <p>协议：取消 AI = <b>不落子</b>，回 <code>ai_turn</code>（<code>state_version +1</code>）；预算耗尽 = <code>completed</code> 正常落子、不报错；AI 错误 = 暂停 + 可重试。</p>
+          <p class="rec"><b>建议：</b>取消后<b>暂停</b>在 <code>ai_turn</code>，<b>不自动重试</b>；卡片“AI 思考已取消”，主操作 [让 AI 继续走]，次操作 [悔棋] [新对局]。超时/达预算正常落子，不弹错误。</p>
+          <p class="impact"><b>影响：</b>自动 <code>request_ai</code> 逻辑与取消后的状态机。<b>P3a 前确认</b>。</p>
+        </article>
+
+        <article class="dec">
+          <div class="dec-head"><span class="dec-id">O6</span><h3>悔棋入口（服务端 G3 已定）</h3><span class="pill accent">推荐 A · 思考中允许</span></div>
+          <p>G3：默认撤销<b>人类最近一手及其后所有着法</b>（AI 已回应通常 2 手；未回应/双人 1 手）；终局可悔；无人类着法 → <code>no_human_move</code>；<b>思考中支持</b>：先 <code>superseded</code> 取消搜索，再撤回人类最近一手（<code>applied_plies=1</code>），无迟到 AI 落子。</p>
+          <p class="rec"><b>建议 A：</b>思考中允许悔棋，按钮写明“<b>取消思考并悔棋</b>”；结果卡加次要入口“悔棋继续”。<b>简化备选 B：</b>P3a 思考中禁用（先取消再悔棋两步），P3b 升 A。v0.1 的“思考中禁用”只是 UX 假设，不是协议限制。</p>
+          <p class="impact"><b>影响：</b>交互与测试复杂度；不改协议。<b>P3b 前定</b>（P3a 可先 B）。</p>
+        </article>
+
+        <article class="dec">
+          <div class="dec-head"><span class="dec-id">O11</span><h3>启动行为</h3><span class="pill accent">hello 后自动 new_game</span></div>
+          <p>协议默认显式 AI + 每次 <code>new_game</code> 新会话；<code>hello</code> 返回 <code>session</code>（等待态）与 <code>default_game</code>，必须再发 <code>new_game</code> 才有棋盘。</p>
+          <p class="rec"><b>建议：</b>hello 后自动 <code>new_game</code>（首次用 <code>hello.default_game</code>；之后用本地记忆且通过 hello 校验的配置，失败回退默认）；不做“恢复上局”；失败显示错误卡 + 重试。</p>
+          <p class="impact"><b>影响：</b>首屏与 <code>new_game</code> 时机；无需二次点击即可下。<b>P3a 前</b>。</p>
+        </article>
+
+        <article class="dec wide">
+          <div class="dec-head"><span class="dec-id">O8</span><h3>字体（内置 or 系统回退）</h3><span class="pill accent">P3a 系统回退 · P3b 再定内置</span><span class="pill">O12 标题栏：推荐系统原生</span></div>
+          <p>本机有 Noto Serif/Sans SC，但目标机不保证；A 方向的标题依赖衬线字体。<b>建议：</b>P3a 先用系统回退并实测 Win10/11；若选 A 且要稳定观感，P3b 内置 <b>Noto Serif SC 的 OFL 子集</b>（粗估 +1–4 MB，待实测），正文用系统微软雅黑；B/C 可全系统字体。<b>O12：</b>Tauri 使用系统原生标题栏，v0.1 原型里的窗口按钮只是视觉示意，顶栏只保留应用导航。</p>
+          <p class="impact"><b>影响：</b>观感一致性、包体与许可（O8）；壳工作量与可访问性（O12）。</p>
+        </article>
+      </div>
+
+      <div class="subhead"><h3>全量清单</h3><span>O1–O16 · 推荐默认与影响</span></div>
+      <div class="tbl-wrap">
+        <table class="tbl-mini">
+          <thead><tr><th style="width:52px">编号</th><th style="width:150px">问题</th><th>推荐默认</th><th style="width:170px">影响 / 何时定</th></tr></thead>
+          <tbody>
+            <tr><td><b>O1</b></td><td>视觉方向</td><td><b>A 墨韵 Kaya</b>（B/C 备选，不混主题）</td><td>令牌/字体/3D 材质；<b>P3 开工前</b></td></tr>
+            <tr><td><b>O2</b></td><td>默认主题</td><td>跟随系统、浅色回退；深色「夜弈」A 令牌派生，P3b/P3c 可选</td><td>多一套主题验收；P3 中段</td></tr>
+            <tr><td><b>O3</b></td><td>音效</td><td>默认开（首次手势后），落子/终局/提示基础音效；不做思考音/BGM，可延后 P3c</td><td>不影响核心；P3c 前</td></tr>
+            <tr><td><b>O4</b></td><td>思考信息级别</td><td><b>标准</b>：状态 + 用时 + 模拟 + 实际深度 + nps + 候选（存在且能力允许才显示）；详细收折叠区；<b>Q 不标胜率</b></td><td>思考卡布局；P3a 前</td></tr>
+            <tr><td><b>O5</b></td><td>取消/超时呈现</td><td><b>取消后暂停在 ai_turn，不自动重试</b>（让 AI 继续走 / 悔棋）；预算耗尽正常落子不报错；error 暂停+重试</td><td>状态机；P3a 前确认</td></tr>
+            <tr><td><b>O6</b></td><td>悔棋入口</td><td><b>A 思考中允许</b>（取消+撤回，文案写明）；终局结果卡提供“悔棋继续”；P3a 可先 B 简化</td><td>交互/测试；P3b 前</td></tr>
+            <tr><td><b>O7</b></td><td>手数显示</td><td>仅复盘显示手数；对局中保留末手标记</td><td>信息密度；无阻塞</td></tr>
+            <tr><td><b>O8</b></td><td>字体</td><td>P3a 系统回退；P3b 视 O1 内置标题衬线 OFL 子集</td><td>观感/包体/许可</td></tr>
+            <tr><td><b>O9</b></td><td>语言</td><td>中文优先；文案外置；已知 code/id/reason 本地化，未知回退服务端文本；i18n-ready</td><td>字符串/错误映射；P3a 前</td></tr>
+            <tr><td><b>O10</b></td><td>复盘数据范围</td><td>P3a 当前会话 <code>get_record</code>；P3b 切新局前缓存上一局 + 可选导出 JSON；不做多局历史库/服务端持久化</td><td><code>new_game</code> 后旧会话不可访问；P3b 前</td></tr>
+            <tr><td><b>O11</b></td><td>启动行为</td><td><b>hello 后自动 new_game</b>（default_game / 记忆配置）；不恢复上局</td><td>首屏；P3a 前</td></tr>
+            <tr><td><b>O12</b></td><td>标题栏</td><td>Tauri <b>系统原生标题栏</b>；顶栏只保留应用导航</td><td>壳/前端工作量；壳前</td></tr>
+            <tr><td><b>O13</b></td><td>3D 时机</td><td><b>P3 不做</b>；P3 验收后 1–2 天 spike 再决定（见 07）</td><td>资源/排期；P3 后</td></tr>
+            <tr><td><b>O14</b></td><td>复盘实时分析</td><td><b>P3 不做</b>（<code>analyze</code> 未启用）；复盘只展示录制数据</td><td>复盘范围；<b>P3 开工前</b></td></tr>
+            <tr><td><b>O15</b></td><td>P3 范围与资源</td><td><b>批准 P3a 先行</b> + 批准 Rust 安装（D:）做 Tauri，失败切 Electron</td><td>环境/排期；<b>立即</b></td></tr>
+            <tr><td><b>O16</b></td><td>本地双人 / 其他</td><td>P3a 不要求；P3b 可选本地双人（<code>players</code> 双 human 协议已支持）；AI-vs-AI/观战/在线不做</td><td>少量入口/测试；P3b 可选</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= 02 BASELINE ================= -->
+    <section class="sec" id="baseline">
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>冻结协议基线</h2>
+        <span class="tag">schema revision 1.0.1 · P2 交付头 09e1e1a</span>
+      </div>
+      <p class="sec-lede">只读核对 <code>five/docs/p2-service-protocol/</code>、canonical schema、前端消费端 v0.4 与 live 记录。协议已定，P3 不改协议；UI 只依赖协议、按 <code>hello</code> 能力协商显示入口。</p>
+
+      <div class="rules">
+        <div class="rule ok"><b>握手与版本</b><code>hello</code> 是第一命令、重发幂等并复用会话；<code>protocol_version="1.0"</code>；客户端主版本必须为 1；不匹配返回 <code>unsupported</code>（<code>details.supported_versions</code>）。</div>
+        <div class="rule warn"><b>显式 AI</b><code>make_move</code> 后只进入 <code>ai_turn</code>；UI 必须显式 <code>request_ai</code> 才 <code>ai_thinking</code>（D-02）。取消/错误后不自动重发，进入暂停态。</div>
+        <div class="rule info"><b>state_version</b>只在新快照时 +1：<code>new_game=1</code>；AI 搜索开始、AI 落子、取消 AI、<code>make_move</code>、<code>undo</code>、<code>players</code> 变化 +1。<code>thinking</code> / <code>hint</code> 不是 state，不 +1。</div>
+        <div class="rule ok"><b>G7 发令时机</b>收到 <code>search_finished</code> 后不要立刻发带 <code>expected_version</code> 的命令；先等并应用对应 <code>state</code>（或 <code>move_made</code> + <code>state</code>）。</div>
+      </div>
+
+      <div class="subhead"><h3>实际 hello 与运行事实</h3><span>live = 前端消费端真实服务记录（09e1e1a）</span></div>
+      <div class="tbl-wrap">
+        <table class="tbl-mini">
+          <thead><tr><th style="width:150px">项</th><th>事实（实际值）</th><th style="width:240px">P3 UI 用法</th></tr></thead>
+          <tbody>
+            <tr><td><b>schema</b></td><td>revision 1.0.1 · 74,437 B · sha256 <code>805bc128…fca634</code> · <code>$defs=76</code> · 顶层 <code>anyOf</code> 31 变体；<code>validate-fixtures</code> <code>valid=48 golden=48 invalid=25 passed=75 failed=0</code></td><td>前端由 schema 生成/校验类型；不手写规则</td></tr>
+            <tr><td><b>capabilities</b></td><td><code>thinking_candidates, search_stats, legal_moves, winning_cells, undo, hint, record</code></td><td>逐项决定入口：候选、统计卡、合法点、胜线、悔棋、提示、复盘</td></tr>
+            <tr><td><b>difficulties</b></td><td><code>easy</code> / <code>medium</code> / <code>hard</code>（P2 仅三档；high/master 属 P4；显示名 live 为 Easy/Medium/Hard）</td><td>动态渲染；已知 id 本地化为入门/中级/高级，未知用 <code>display_name</code></td></tr>
+            <tr><td><b>limits</b></td><td>时间 1–60000（默认 1000）· 模拟 1–5,000,000 · 深度 1–64 · 线程 1–逻辑核（本机 4）· 候选 1–225；超限 <code>out_of_range</code> + <code>details.field</code>，<b>不钳制</b></td><td>输入范围/提示直接读 <code>hello.limits</code>；错误定位到字段</td></tr>
+            <tr><td><b>引擎</b></td><td><code>classic-mcts</code> v1.0.0；<code>depth_semantics=upper_bound</code>；<code>uses_evaluator=false</code>；<code>supports_cancel/deadline/progress=true</code>；<code>option_schema</code>：<code>rollout_policy</code> / <code>rollout_depth</code></td><td>深度标“实际深度（上限语义）”；<code>engine_options</code> 只按 <code>option_schema</code> 白名单渲染</td></tr>
+            <tr><td><b>规则</b></td><td>P2 仅 <code>freestyle-gomoku</code>：<code>config_schema</code> 含 <code>overline_win</code>（布尔“长连也算胜”）；<code>default_config</code>/<code>presets</code>/<code>default_config_hash</code>；无禁手/Swap2 插件</td><td>规则字段按 <code>config_schema</code> 渲染；不展示不存在的规则</td></tr>
+            <tr><td><b>模型 / 回退</b></td><td>列表来自 <code>hello.models</code>（live：<code>nn-preview</code> 不可用 <code>model_not_found</code>、<code>uniform-v1</code> 可用）；classic 不消费 evaluator；<code>fallback_reason ∈ model_not_found / model_unavailable / evaluator_unavailable / evaluator_incompatible / evaluator_not_used</code></td><td>顶栏/首次提示 Actual engine/model + 原因；不写死模型名</td></tr>
+            <tr><td><b>analyze</b></td><td>P2 未启用：<code>analyze</code> → <code>unsupported</code>；<code>feature_flags</code> live 为 <code>{}</code>；无分析能力入口</td><td>P3 不显示实时分析/胜率曲线（O14）</td></tr>
+            <tr><td><b>记录</b></td><td><code>get_record</code> 仅当前会话；进行中 <code>result:null</code>；AI 着法可带 <code>visits</code>（候选 ≤ <code>max_candidates</code>）、<code>root_value?</code>、<code>simulations?</code>、<code>elapsed_ms?</code>；<code>search_stats[]</code>、<code>engine_ids</code>/<code>model_ids</code>；<code>new_game</code> 后旧会话 <code>session_not_found</code></td><td>复盘用录制数据；切新局前先缓存（O10）</td></tr>
+            <tr><td><b>传输</b></td><td>stdio NDJSON（EOF 排空后退出）与本机 WS（仅 Windows；127.0.0.1；<b>无 TLS / 无鉴权 / 不校验 Origin</b>；单帧 4 MiB）</td><td>桌面走 stdio sidecar；浏览器开发用 WS；不暴露公网</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout"><span class="ic">!</span><div><b>一处实现细节需 C++/前端再确认：</b>AI 搜索 <code>outcome=error</code> 时，当前实现会先发 <code>search_finished(error)</code> 再补 <code>state(ai_turn)</code>（<code>game_service.cpp:1534–1545</code>），但 <code>protocol-v1.md</code> 未单列该顺序。P3 UI 按“容忍两种”设计：收到 error 后若未收到 state，则调用 <code>get_state</code> 对账并显示暂停态。</div></div>
+    </section>
+
+    <!-- ================= 03 FLOW ================= -->
+    <section class="sec" id="flow">
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>状态与流转</h2>
+        <span class="tag">关键图 · p3-state-machine-v0.2.svg</span>
+      </div>
+      <p class="sec-lede">阶段由 <code>state.phase</code>（<code>waiting / human_turn / ai_turn / ai_thinking / game_over</code>）驱动；棋盘、合法点、终局全部以 <code>state</code> 为权威。UI 内只额外维护表现态（悬停、键盘光标、pending、本地缓存）。</p>
+
+      <figure class="figure">
+        <a href="../diagrams/p3-state-machine-v0.2.svg" target="_blank" rel="noopener">
+          <img src="../diagrams/p3-state-machine-v0.2.svg" alt="five P3 状态机 v0.2：human_turn → ai_turn → ai_thinking；completed / cancelled(user) / error / undo(superseded) 四种终点；提示、暂停态、终局、重连与全局约束">
+        </a>
+        <figcaption class="figcap"><span>图 1 · 协议 v1 驱动的对弈状态机（可点击放大查看 SVG）</span><a href="../diagrams/p3-state-machine-v0.2.svg" target="_blank" rel="noopener">打开原图 ↗</a></figcaption>
+      </figure>
+
+      <pre class="events" aria-label="关键事件顺序"><b>new_game</b>  resp → state(new session, @1)
+<b>make_move</b> resp → move_made → state <span class="d">[→ game_over]</span>
+<b>request_ai</b> resp{request_id} → state(ai_thinking, @+1) → thinking* → search_finished → move_made → state <span class="d">[→ game_over]</span>
+<b>cancel AI</b> resp{cancelled} → search_finished(cancelled, user) → state(ai_turn, @+1, <span class="g">不落子</span>)
+<b>undo</b>      <span class="d">[search_finished(cancelled, superseded) 在响应前]</span> → resp{applied_plies, state_version, state} → state
+<b>request_hint</b> resp{request_id} → thinking*(purpose=hint) → search_finished(hint) <span class="g">（不改 state_version、不落子、无 state）</span>
+<span class="d">预算耗尽：search_finished(outcome=completed, stop_reason=time_limit|max_simulations|max_depth|deadline|terminal) 正常落子、不报错</span>
+<span class="d">AI 错误：search_finished(outcome=error) → state(ai_turn, @+1, 不落子)（实现；UI 容忍无 state 时 get_state 对账）</span></pre>
+
+      <div class="rules">
+        <div class="rule warn"><b>自动 request_ai 的时机</b><code>new_game</code> 后 <code>phase=ai_turn</code>（AI 先手）、<code>make_move</code> 后 <code>ai_turn</code>、默认 <code>undo</code> 后仍 <code>ai_turn</code> → UI 自动发送。用户主动 <code>cancel</code> 后、AI 搜索 <code>outcome=error</code> 后、重连后：<b>不自动重发</b>，显示暂停态 [让 AI 继续走]。</div>
+        <div class="rule ok"><b>取消后的暂停态</b>无落子；<code>state_version +1</code>；候选/提示清除；可 [让 AI 继续走]（<code>request_ai</code>）、[悔棋]（G3 默认撤回人类最近一手 → <code>human_turn</code>）、[新对局]；提示/额外落子禁用。</div>
+        <div class="rule info"><b>思考与提示</b><code>thinking</code> 约 100ms 节流；<code>hint</code> 不产生 state、不落子；人类落子会先 <code>superseded</code> 正在进行的提示搜索（事件在响应前）；提示结果只画提示环。</div>
+        <div class="rule"><b>事件过滤</b>旧 <code>session</code>、旧 <code>state_version</code>、过期 <code>request_id</code> 的事件丢弃；<code>undo</code> 响应里的完整 <code>state</code> 与同版本 <code>state</code> 事件按版本去重；<code>game_over</code> 与 <code>state.result</code> 幂等。</div>
+      </div>
+    </section>
+
+    <!-- ================= 04 STATES ================= -->
+    <section class="sec" id="states">
+      <div class="sec-head">
+        <span class="sec-num">04</span>
+        <h2>关键状态与文案</h2>
+        <span class="tag">补齐取消 / 超时 / 悔棋 / 回放 / 提示 / 错误 / 重连</span>
+      </div>
+      <p class="sec-lede">示例数值（1.8s、4,860、E8…）均为<b>示意</b>；P3 实现只显示协议/引擎实际返回的字段，缺失即隐藏。按钮为静态样式示意，非可点击控件。完整版见文档 §3。</p>
+
+      <div class="states">
+        <!-- 1. thinking -->
+        <article class="state warn">
+          <div class="state-meta"><span class="eyebrow">AI 行棋 · ai_thinking</span><span class="pill warn">进行中</span></div>
+          <h3>AI 正在思考</h3>
+          <div class="state-sub">白棋 · AI 正在计算第 8 手 · 经典 MCTS</div>
+          <div class="state-body">
+            <div class="kv">
+              <span><i>用时</i> 1.8 s / 上限 2.0 s</span><span><i>模拟</i> 4,860</span>
+              <span><i>实际深度</i> 9（上限语义）</span><span><i>nps</i> 2,700</span>
+            </div>
+            <div class="cands" aria-hidden="true">
+              <div class="cand"><span class="rk">1</span><span>E8</span><span class="track"><i style="width:100%"></i></span><span>512</span></div>
+              <div class="cand"><span class="rk">2</span><span>J8</span><span class="track"><i style="width:76%"></i></span><span>388</span></div>
+              <div class="cand"><span class="rk">3</span><span>J9</span><span class="track"><i style="width:19%"></i></span><span>97</span></div>
+            </div>
+            <div class="acts"><span class="act soft">取消思考 Esc</span><span class="act">悔棋（取消并撤回）</span><span class="act ghost">看棋谱</span></div>
+          </div>
+          <div class="state-foot">字段只显示存在项：<code>elapsed_ms, simulations, depth, nps, nodes, threads_effective, seed_used</code>；候选条以 <code>visits</code> 为主，<code>q</code> 仅放详细并标“Q 值”、不是胜率。新对局需确认；落子/提示禁用。</div>
+        </article>
+
+        <!-- 2. cancelled -->
+        <article class="state">
+          <div class="state-meta"><span class="eyebrow">AI 行棋 · ai_turn 暂停</span><span class="pill bad">已取消</span></div>
+          <h3>AI 思考已取消</h3>
+          <div class="state-sub">AI 尚未落子 · 第 7 手后</div>
+          <div class="state-body">
+            <p>已取消 AI 思考。可以继续让 AI 落子，或悔棋撤回你最近的一手。</p>
+            <div class="acts"><span class="act primary">让 AI 继续走</span><span class="act">悔棋</span><span class="act ghost">新对局</span></div>
+          </div>
+          <div class="state-foot">事件：<code>cancel</code> → <code>search_finished(cancelled, user)</code> → <code>state(ai_turn, state_version+1)</code>。不落子、不自动重试；提示禁用。取消未命中（<code>cancelled:false</code>）不报错，按最终 state 继续。</div>
+        </article>
+
+        <!-- 3. undo during thinking -->
+        <article class="state ok">
+          <div class="state-meta"><span class="eyebrow">悔棋 · G3 · ai_thinking</span><span class="pill ok">O6 推荐 A</span></div>
+          <h3>已取消思考并悔棋</h3>
+          <div class="state-sub">回到第 6 手后 · 轮到你落子</div>
+          <div class="state-body">
+            <p>点击“悔棋（取消思考并撤回）”→ 服务端先 <code>search_finished(cancelled, superseded)</code>（在 undo 响应前）→ 响应 <code>{applied_plies:1, state_version, state}</code> → <code>state(human_turn)</code>。</p>
+            <div class="acts"><span class="act primary">轮到你落子</span><span class="act">提示</span></div>
+          </div>
+          <div class="state-foot">无迟到 AI 落子；按响应 <code>state</code> 重绘，清候选/提示。<b>v0.1 的“思考中禁用”只是 UX 假设</b>：协议已支持思考中 undo（<code>applied_plies=1</code>）；若选简化 B，则按钮禁用 + 提示“请先取消思考或等待”，先取消再悔棋（两步）。</div>
+        </article>
+
+        <!-- 4. timeout/budget -->
+        <article class="state info">
+          <div class="state-meta"><span class="eyebrow">AI 完成 · completed</span><span class="pill info">预算耗尽不是错误</span></div>
+          <h3>AI 已落子 H8</h3>
+          <div class="state-sub">已达时间上限 · 正常落子 · 可继续对弈</div>
+          <div class="state-body">
+            <p>可选低干扰提示：“已达时间上限，AI 已落子 H8。”（polite）；思考详情折叠区可显示 <code>stop_reason</code> 与 <code>effective_search</code>。</p>
+            <div class="acts"><span class="act primary">轮到你落子</span><span class="act ghost">查看本次搜索</span></div>
+          </div>
+          <div class="state-foot"><code>stop_reason ∈ terminal / max_simulations / time_limit / max_depth / deadline</code>，只要 <code>outcome=completed</code> 就正常走 <code>move_made → state</code>，不弹错误。</div>
+        </article>
+
+        <!-- 5. hint -->
+        <article class="state">
+          <div class="state-meta"><span class="eyebrow">提示 · purpose=hint</span><span class="pill soft">不改 state_version</span></div>
+          <h3>建议 H8</h3>
+          <div class="state-sub">经典 MCTS · 模拟 1,500 · 用时 0.8 s</div>
+          <div class="state-body">
+            <p>棋盘金色提示环（与朱砂末手点、候选环形状区分）+ 侧栏提示卡；提示不落子。</p>
+            <div class="acts"><span class="act primary">按此落子</span><span class="act">忽略</span><span class="act ghost">取消提示</span></div>
+          </div>
+          <div class="state-foot">计算中可 [取消提示]（<code>cancel(request_id)</code>）；人类落子/悔棋/新局会 <code>superseded</code> 提示搜索；AI 思考中禁用提示。按此落子走正常 <code>make_move</code>，需 <code>human_turn</code> 且 <code>legal_moves</code> 含该点。</div>
+        </article>
+
+        <!-- 6. error -->
+        <article class="state bad">
+          <div class="state-meta"><span class="eyebrow">AI 行棋 · outcome=error</span><span class="pill bad">暂停 · 可重试</span></div>
+          <h3>AI 暂时无法完成思考</h3>
+          <div class="state-sub">AI 尚未落子 · 可重试或悔棋</div>
+          <div class="state-body">
+            <p>引擎未能给出合法落子 / 内部错误。详情可展开 <code>code / request_id / 原始 message</code>。</p>
+            <div class="acts"><span class="act primary">重试</span><span class="act">悔棋</span><span class="act ghost">详情</span></div>
+          </div>
+          <div class="state-foot">不自动重试；<code>retryable</code> 只影响是否展示重试入口。若未收到补发的 <code>state(ai_turn)</code>，调用 <code>get_state</code> 对账后再渲染暂停态。</div>
+        </article>
+
+        <!-- 7. review -->
+        <article class="state info">
+          <div class="state-meta"><span class="eyebrow">复盘 · get_record（只读）</span><span class="pill info">P3：录制数据 · 不做实时分析</span></div>
+          <h3>复盘</h3>
+          <div class="state-sub">第 8 手 / 共 9 手 · 黑棋五连 · 你执黑</div>
+          <div class="state-body">
+            <p>手数回放（⏮ ◀ ▶ ⏭ / 显示手数）+ 棋谱 + 对局信息（结果/规则/引擎/模型/手数）。选中 AI 着法可展开“该手录制统计”：候选坐标 + 录制 <code>visits</code>（最多 <code>max_candidates</code>）、<code>root_value?</code>、<code>simulations?</code>、<code>elapsed_ms?</code>；<code>search_stats</code> 按手数列出。</p>
+            <div class="acts"><span class="act primary">回到对弈</span><span class="act">导出 JSON（可选）</span><span class="act ghost">再来一局</span></div>
+          </div>
+          <div class="state-foot"><b>不显示</b>胜率曲线/评估条/“重新分析当前局面”（<code>analyze</code> 未启用，O14）；无 AI 搜索记录时显示“本局没有引擎搜索记录”。<code>new_game</code> 后旧会话不可访问——切新局前先 <code>get_record</code> 缓存才能复盘上一局（O10）。</div>
+        </article>
+
+        <!-- 8. reconnect -->
+        <article class="state">
+          <div class="state-meta"><span class="eyebrow">连接 · 重连</span><span class="pill warn">锁定 · 等待恢复</span></div>
+          <h3>正在重新连接引擎…</h3>
+          <div class="state-sub">第 1 次重试 · 对局已暂停</div>
+          <div class="state-body">
+            <p>连接中断时服务端会取消活动搜索；重连成功 → <code>hello</code> → <code>get_state</code> → 按 <code>phase</code> 恢复：<code>human_turn</code> 正常；<code>ai_thinking</code> 显示思考态；<code>ai_turn</code> 显示暂停态 [让 AI 继续走]；<code>game_over</code> 显示结果。</p>
+            <div class="acts"><span class="act">重试</span><span class="act ghost">详情</span></div>
+          </div>
+          <div class="state-foot">若 <code>session_not_found</code>（如引擎重启）：提示当前对局不可恢复；已缓存 <code>GameRecord</code> 仍可复盘，否则进入新对局流程。重连后不自动重发 AI 请求。WS 仅开发本机（无 TLS/鉴权/Origin）；桌面生产走 stdio sidecar。</div>
+        </article>
+      </div>
+
+      <div class="callout info"><span class="ic">i</span><div><b>模型/评估器回退：</b><code>search_finished.stats.fallback_used=true</code> + <code>fallback_reason</code> 时，顶栏芯片显示<b>实际</b>引擎/模型，首次发生或原因变化时显示一次琥珀通知：“已回退到经典 MCTS：{原因}”；原因按 <code>model_not_found / model_unavailable / evaluator_unavailable / evaluator_incompatible / evaluator_not_used</code> 本地化；不重复弹窗；详情区可看实际 <code>effective_search</code>。</div></div>
+      <div class="callout"><span class="ic">!</span><div><b>错误文案：</b>18 个稳定错误码（<code>invalid_request / not_ready / unsupported / unknown_rule / unknown_engine / unknown_model / invalid_config / out_of_range / version_conflict / illegal_move / not_your_turn / game_over / search_in_progress / requires_new_game / session_not_found / engine_failed / internal / parse_error</code>）逐项映射中文；未知 code 用服务端 <code>message</code> 兜底；<code>retryable</code> 决定重试入口；<code>version_conflict</code> 后调用 <code>get_state</code> 对账（不把 <code>current_state_version</code> 当完整状态）。完整映射表见文档 §3.6。</div></div>
+    </section>
+
+    <!-- ================= 05 COVERAGE ================= -->
+    <section class="sec" id="coverage">
+      <div class="sec-head">
+        <span class="sec-num">05</span>
+        <h2>I1–I10 协议覆盖</h2>
+        <span class="tag">v0.1 的 UI 接口需求 vs schema 1.0.1</span>
+      </div>
+      <p class="sec-lede">结论：<b>I1–I10 全部被冻结协议覆盖</b>；其中 I8/I9/I3 的部分能力按 P2 范围受限（实时分析、开局阶段、analyze 未启用），已如实标注。P3 不需要改协议。完整依据见文档 §2.2。</p>
+      <div class="tbl-wrap">
+        <table class="tbl-mini">
+          <thead><tr><th style="width:42px">#</th><th style="width:150px">v0.1 需求</th><th>冻结协议 v1 对应</th><th style="width:112px">结论</th><th style="width:250px">P3 UI 约定</th></tr></thead>
+          <tbody>
+            <tr><td><b>I1</b></td><td>胜因 / 禁手高亮</td><td><code>GameResult{winner,reason,reason_text,winning_cells,foul}</code>；<code>state.result</code> 权威；<code>game_over</code> 同版本通知</td><td><span class="pill ok">已覆盖</span><br>P2 仅 five/draw；foul 预留</td><td>胜线只用 <code>winning_cells</code>；foul 点 × + <code>reason_text</code>；未知 <code>reason</code> 降级为 <code>reason_text</code>/通用文案；不本地判胜</td></tr>
+            <tr><td><b>I2</b></td><td>合法点 / 禁手提示</td><td><code>legal_moves[]</code>、<code>forbidden_points[]</code>、<code>get_legal_moves</code>、<code>RuleInfo.capabilities.forbidden_modes</code>；capability <code>legal_moves</code></td><td><span class="pill ok">已覆盖</span><br>freestyle 无禁手点</td><td>仅 <code>human_turn</code> 且 <code>legal_moves</code> 含该点才可点击；禁手点显示 × + 原因且不发送；数据缺失时由服务端 <code>illegal_move</code> 拒绝</td></tr>
+            <tr><td><b>I3</b></td><td>区分 AI / 提示 / 分析搜索</td><td><code>purpose ∈ ai_move|hint|analyze</code> + <code>request_id</code>；<code>request_hint</code> 无 state；<code>analyze</code> P2 <code>unsupported</code></td><td><span class="pill ok">已覆盖</span><br>analyze 未启用</td><td>按 <code>request_id + purpose</code> 独立跟踪；提示/分析结果绝不落子；P3 不提供分析入口</td></tr>
+            <tr><td><b>I4</b></td><td>思考统计与能力差异</td><td><code>SearchStats</code>、<code>depth_semantics=upper_bound</code>、<code>effective_search</code>、<code>limits_applied</code>、<code>Candidate{x,y,visits?,q?,prior?,score?}</code></td><td><span class="pill ok">已覆盖</span></td><td>只显示存在字段；深度标“上限语义”；<code>visits</code> 为主、<code>q</code> 仅详细且不叫胜率；两种上限/实际配置不混读；<code>fallback_used</code> 触发回退提示</td></tr>
+            <tr><td><b>I5</b></td><td>取消 / 超时后过渡</td><td><code>cancel</code> + <code>search_finished</code> + <code>state(ai_turn)</code>；预算耗尽 <code>completed</code> 正常落子；error 路径</td><td><span class="pill ok">已覆盖</span></td><td>取消/错误后暂停不自动重试；预算耗尽不报错；G7 先等 state；无 state 的 error 用 <code>get_state</code> 对账</td></tr>
+            <tr><td><b>I6</b></td><td>设置完全由能力驱动</td><td><code>hello.rules[]</code>（<code>config_schema/default_config/presets</code>）、<code>engines[]</code>（<code>option_schema</code>）、<code>models[]</code>、<code>difficulties[]</code>、<code>limits</code>、<code>default_game</code></td><td><span class="pill ok">已覆盖</span></td><td>规则字段按 schema 渲染；难度/引擎/模型/上限读 hello；已知 id 本地化；<code>out_of_range</code> 字段级报错；不写死规则/模型</td></tr>
+            <tr><td><b>I7</b></td><td>错误可理解、可恢复</td><td><code>ProtocolError{code,message,retryable,details,request_id,state_version}</code> + 稳定码 + <code>resp_error_generic</code></td><td><span class="pill ok">已覆盖</span></td><td>按 code 本地化（§3.6）、未知用 <code>message</code>；<code>version_conflict</code> → <code>get_state</code>；<code>search_in_progress</code> 给 active request；不显示堆栈</td></tr>
+            <tr><td><b>I8</b></td><td>记录与复盘</td><td><code>get_record → GameRecord</code>（moves/source/trace/search_stats/identity/result）；仅当前会话；无实时分析/完整全根 visits</td><td><span class="pill warn">已覆盖 · 范围受限</span><br>P3 只做录制数据</td><td>回放/结果/录制统计；不做胜率曲线/重新分析；新局前缓存上一局；<code>engine_ids/model_ids</code> 为空如实显示</td></tr>
+            <tr><td><b>I9</b></td><td>新对局 / 执子 / 开局阶段</td><td><code>GameSpec</code>、<code>PlayerSpec{human|ai,difficulty?,search?}</code>、<code>first_players</code>、<code>phase</code> 五态；无开局阶段</td><td><span class="pill ok">已覆盖默认规则</span><br>无 Swap2 阶段</td><td>执黑/执白/随机（本地随机）；AI 先手自动 <code>request_ai</code>；规则变更只在新局生效；不假设开局阶段 UI</td></tr>
+            <tr><td><b>I10</b></td><td>版本 / 未知字段 / 重连</td><td>版本协商、未知字段/事件忽略、未知命令 <code>unsupported</code>、<code>hello</code> 幂等复用、<code>get_state</code>、<code>session_not_found</code>、stdio/WS 同 schema</td><td><span class="pill ok">已覆盖</span><br>WS 仅开发本机</td><td>启动只发 <code>hello</code>；重连 <code>hello → get_state</code> 按 phase 恢复；旧事件丢弃；桌面走 stdio sidecar；UI 不管理任何 token</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout info"><span class="ic">i</span><div><b>v0.1 原型必须修正的示意项（P3 实现以 v0.2 为准）：</b>① 人类落子后要显式 <code>request_ai</code>；② 取消不是“采用当前最佳”，而是不落子回 <code>ai_turn</code>；③ 难度只显示 hello 实际提供的 easy/medium/hard（high/master 属 P4）；上限/模型来自 hello，不是 30,000ms/8 线程/m1-v0.2；④ 规则只有 <code>freestyle-gomoku</code> 的 <code>overline_win</code> 字段，不显示不存在的连珠/Swap2 选项；⑤ 复盘没有胜率 71%/重新分析（<code>analyze</code> 未启用）；⑥ 候选 Q 不是胜率，classic 的 <code>q</code> 可为负；⑦ 深度是上限语义；⑧ 切新局是新会话，旧会话不可访问。完整对照表见文档 §2.4。</div></div>
+    </section>
+
+    <!-- ================= 06 SCOPE ================= -->
+    <section class="sec" id="scope">
+      <div class="sec-head">
+        <span class="sec-num">06</span>
+        <h2>P3a / P3b 与依赖</h2>
+        <span class="tag">P3 完整验收 = P3a + P3b</span>
+      </div>
+      <p class="sec-lede">建议先做 <b>P3a（2D 主链路最小可交付）</b>，尽快在真实协议上跑通“打开即可下完一局”；再补 <b>P3b（完整 P3：悔棋、提示、复盘、可访问性、壳打包）</b>。这是设计侧建议，排期由 Chief/前端确定。</p>
+
+      <div class="plans">
+        <article class="plan a">
+          <div class="plan-top"><h3>P3a · 2D 主链路</h3><span class="pill accent">建议立即启动</span></div>
+          <div class="plan-lede">真实协议数据，无示意值；浏览器 + 本机 WS（或 Node/stdio 脚本）即可开发，不依赖 Rust。</div>
+          <ul>
+            <li><b>启动与握手</b>：<code>hello</code> 入库能力/规则/引擎/模型/难度/limits/feature_flags → 自动 <code>new_game</code>（O11）→ <code>state@1</code>；失败错误卡 + 重试。</li>
+            <li><b>Canvas 2D 主对弈</b>：cells / last_move / move_history / legal_moves 渲染；悬停预落子；点击 <code>make_move</code>（expected_version、pending、失败对账）；state 权威。</li>
+            <li><b>AI 流程</b>：<code>ai_turn</code> 自动 <code>request_ai</code>；思考卡（实际字段，深度上限语义，候选条）；取消 → 暂停态；预算耗尽正常落子不报错；<code>outcome=error</code> 暂停 + 重试；回退提示。</li>
+            <li><b>终局</b>：<code>state.result</code> / <code>game_over</code> 幂等；胜线只取 <code>winning_cells</code>；<code>reason</code> 未知降级；foul 预留渲染；结果卡 + 再来一局/新对局。</li>
+            <li><b>新对局与设置</b>：规则按 <code>config_schema</code>/presets；执子（human/ai、执黑/执白/随机、AI 先手）；难度读 hello；高级参数范围读 <code>limits</code> 与 <code>option_schema</code>；越界字段级错误；新局生效。</li>
+            <li><b>基础健壮性</b>：断线提示 + 重连 <code>hello → get_state</code>；<code>session_not_found</code> 提示；旧事件过滤；未知字段/事件忽略。</li>
+            <li><b>视觉</b>：选定方向的令牌 + Canvas theme；系统字体回退；<code>prefers-reduced-motion</code> 基础；不做 3D。</li>
+          </ul>
+          <div class="exit"><b>建议验收：</b>真实 <code>five_server</code> 下完整下一局（执黑 & 执白/AI 先手）→ 取消/继续 3 次不错乱 → 设置修改在下一局生效 → 注入 error/冲突/断线可恢复 → 全程 schema 0 invalid → E2E 主路径 + 1440×900 / 1100×760 截图；界面无假数据。</div>
+        </article>
+
+        <article class="plan b">
+          <div class="plan-top"><h3>P3b · 完整 P3</h3><span class="pill ok">P3a 之后</span></div>
+          <div class="plan-lede">补齐 Q7 全部功能、可访问性与桌面壳；P3 的最终验收含 P3b。</div>
+          <ul>
+            <li><b>悔棋（G3 全语义）</b>：默认 2/1 手、显式 plies、思考中 <code>superseded</code>（O6=A）、终局后悔棋、<code>no_human_move</code>/<code>ply_count</code>、响应 state 去重、失败对账。</li>
+            <li><b>提示（hint）</b>：请求/取消/结果/按此落子/忽略/被落子 superseded/错误；与 AI 搜索互斥。</li>
+            <li><b>复盘（录制数据）</b>：<code>get_record</code> 当前会话 + 切新局前缓存上一局；棋谱/回放/结果/规则/身份/AI 录制统计；不做实时分析（O14）；可选 JSON 导出。</li>
+            <li><b>完整状态与文案</b>：取消/超时/错误/回退/重连/会话失效；全部错误码映射；能力开关（hint/undo/record/winning_cells/…）。</li>
+            <li><b>可访问性完整包</b>：键盘全流程、Canvas 的 DOM 镜像（225 点 + aria-label + 焦点框）、读屏播报、对比度、非颜色编码、reduced-motion、模态 inert/focus trap、125%/150%/200% 缩放实测。</li>
+            <li><b>主题 / 打磨</b>：深色「夜弈」（O2）、音效（O3）、字体子集（O8）、通用与外观本地设置、i18n-ready。</li>
+            <li><b>桌面壳</b>：Tauri（O15，需装 Rust 放 D:）或 Electron 备选；stdio sidecar 启停/EOF/异常退出清理；系统标题栏；包体/冷启动/内存/WebView2 实测记录；旧 Qt/GDI 退役说明。</li>
+          </ul>
+          <div class="exit"><b>建议验收：</b>全部状态矩阵与文案、a11y 清单、目标机 Win10/11 + WebView2（或 Electron）安装运行、E2E/mock/录制回放全绿、协议 0 违规、包体/性能留档。<br>明确不做：在线/账号/排行/观战/移动端/实时分析/开局规则/3D/多局服务端历史。</div>
+        </article>
+      </div>
+
+      <div class="subhead"><h3>依赖与环境</h3><span>前端预研实测（2026-12-27，本轮未安装）</span></div>
+      <div class="deps">
+        <div class="dep"><span class="pill ok">就绪</span><b>协议 / 消费端资产</b>schema 1.0.1（sha <code>805bc128…</code>）；前端 v0.4 的 client / mock / canonical 快照与 TS 类型在 <code>_team/reports/five-p2-frontend/</code>；P3 移植消费，不重做协议。</div>
+        <div class="dep"><span class="pill ok">就绪</span><b>Node / Chrome / WebView2</b>Node v24.13.1、npm 11.8.0、pnpm 12.29.0；Chrome 159、Edge 159；WebView2 Runtime 159 已装；MSVC/Windows SDK 就绪。</div>
+        <div class="dep"><span class="pill warn">需批准</span><b>Rust / Tauri</b>rustc / cargo / rustup <b>均未安装</b>；C: 仅约 13.4 GB。建议装到 D:；未装前 P3a 用 Chrome + WS 开发，壳放 P3b 或并行 spike。</div>
+        <div class="dep"><span class="pill warn">需批准</span><b>Playwright / Electron</b>Playwright 未装（可先用无依赖 CDP/Chrome headless 兜底）；Electron 未装，仅当 Rust/Tauri 不批准或失败时作为备选（包体/内存更大）。</div>
+      </div>
+      <div class="callout info"><span class="ic">i</span><div><b>安装约束（沿用 RND-PROCESS）：</b>npm devDependencies（vite/typescript/vitest 等）、Rust、Playwright、Electron、字体下载/内置都需先经 Chief/用户同意；<code>five/web/</code> 是独立 Node 工程，不走 CMake；P2 的 <code>five/out/p2/bin/five_server.exe</code> 是开发/壳 sidecar 依赖。</div></div>
+    </section>
+
+    <!-- ================= 07 3D ================= -->
+    <section class="sec" id="three-d">
+      <div class="sec-head">
+        <span class="sec-num">07</span>
+        <h2>3D 可选评估（O13）</h2>
+        <span class="tag">P3 不做 · P3 验收后 1–2 天 spike</span>
+      </div>
+      <div class="recommend"><span class="seal-sm" aria-hidden="true">荐</span><div><b>建议：P3 不纳入 3D</b>；P3 验收通过后先做 <b>1–2 天技术 spike</b>（WebView2 内 Three.js 木盘/棋子、拾取与 2D↔3D 切换、帧率/内存/包体实测），再决定是否立项正式 3D。若用户视 3D 为核心卖点，可在 P3b 并行 spike，但不阻塞 P3b 验收。所有数字为<b>粗估/假设</b>，需 spike 校准。</div></div>
+      <div class="three">
+        <div class="tcard"><h3>收益</h3>材质/光影/镜头提升“棋具”质感与记忆点；契合对 3D 建模/调显卡的兴趣；可作 P3 后的发布亮点；沿用 A 方向木盘/云子/柔光语言。<b>不带来棋力/协议/规则价值</b>。</div>
+        <div class="tcard"><h3>直接成本（粗估）</h3><b>spike 1–2 人日</b>；<b>3D Renderer MVP 8–15 人日</b>；<b>打磨 10–20 人日</b>；<b>资产 3–10 人日</b>（可选模型/纹理/HDRI + 许可）。假设 1 名熟悉 Three.js 的前端；不熟则上浮 50%+。</div>
+        <div class="tcard"><h3>持续成本 / 风险</h3>包体粗估 <b>+5–20 MB</b>；WebView2/核显/独显兼容与降级维护；帧率/耗电（阴影/后期）；3D 画布无障碍必须继续依赖 DOM 镜像；资产许可；范围溢出拖累 P3b。</div>
+        <div class="tcard"><h3>触发条件（全部满足）</h3>① P3（至少 P3a）2D 验收通过；② 用户批准 3D 范围与资源；③ spike 达标：目标机 WebView2 目标 GPU 60fps / 集成显卡 ≥30fps，空闲不持续渲染，内存/包体在预算内；④ <code>BoardRenderer</code>/ViewModel 抽象已落地、2D↔3D 一键回退不丢状态；⑤ 资产许可清晰。</div>
+      </div>
+      <div class="callout"><span class="ic">!</span><div><b>边界：</b>3D 只是 UI 内部可选渲染（决策记录 Q2 / B.4.4-1），不改协议/规则/搜索/状态机，不作为 P3 验收条件；WebGL 不可用或帧率不达标自动回退 2D；a11y 镜像与 DOM 结构在 2D/3D 下保持一致。</div></div>
+    </section>
+
+    <!-- ================= 08 EVIDENCE ================= -->
+    <section class="sec" id="evidence">
+      <div class="sec-head">
+        <span class="sec-num">08</span>
+        <h2>交付物与验证证据</h2>
+        <span class="tag">设计评审包 · 不含 P3 实现</span>
+      </div>
+      <div class="evidence">
+        <div class="ev">
+          <h3>本次产出</h3>
+          <div class="files">
+            <a href="../five-p3-design-review-v0.2.md">P3 设计评审包 v0.2（主文档）</a>
+            <a href="../diagrams/p3-state-machine-v0.2.svg">状态机关键图 v0.2（SVG）</a>
+            <a href="p3-review-board-v0.2.html">评审看板（本页）</a>
+            <a href="../screenshots/p3-review-board-v0.2.png">看板截图（Chrome headless）</a>
+            <a href="../README.md">设计目录 README（已加 v0.2 入口）</a>
+          </div>
+        </div>
+        <div class="ev">
+          <h3>实际运行的验证</h3>
+          <p><b>schema 哈希：</b><code>805bc128b01c96f62f368f4dac92c69e4cd895eeb7b363ef289b60c343fca634</code>（74,437 B，与消费端快照一致）。</p>
+          <p><b>fixtures：</b><code>node protocol/validate-fixtures.mjs</code> → <code>SUMMARY valid=48 goldenLines=48 invalid=25 passed=75 failed=0</code>。</p>
+          <p><b>schema 断言：</b>28 项 UI 依赖字段检查 <code>FAIL=0</code>（<code>$defs=76</code>、<code>anyOf=31</code>）。</p>
+          <p><b>live 事实：</b>只读核对前端 <code>live-A-with-schema-raw.ndjson</code>：capabilities 7 项、难度 3 档、limits、终局 <code>reason=five</code>+5 个 <code>winning_cells</code>、取消/思考中 undo 顺序均与文档一致。</p>
+        </div>
+        <div class="ev">
+          <h3>未验证（属于 P3 实现/验收）</h3>
+          P3 实现代码、真实前端工程、Tauri/Electron 壳、WebView2 内页面、Playwright E2E、读屏（NVDA）实测、Windows 缩放 125%/150%/200%、3D spike、性能基准。本版未安装依赖、未改 five 实现/协议/规则。
+        </div>
+        <div class="ev">
+          <h3>参考真源</h3>
+          <div class="files">
+            <a href="../../p2-service-protocol/protocol-v1.md">five/docs/p2-service-protocol/protocol-v1.md</a>
+            <a href="../../p2-service-protocol/search-and-difficulty.md">search-and-difficulty.md</a>
+            <a href="../../../protocol/schema/v1/protocol.schema.json">protocol.schema.json（1.0.1）</a>
+            <a href="../../../../../_team/reports/five-p2-frontend/p2-protocol-v1-consumer-requirements-v0.4.md">前端消费端需求 v0.4</a>
+            <a href="../../../../../_team/reports/five-frontend-prefeasibility/01-environment-and-shell-feasibility.md">环境与壳可行性实测</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>five · P3 设计评审包 v0.2 · 2026-12-27 · 状态：待用户评审 / 拍板 · 不是定稿，不是生产前端</span>
+      <span>协议 v1 · schema revision 1.0.1 · 交付头 09e1e1a · 未提交 / 未 push</span>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

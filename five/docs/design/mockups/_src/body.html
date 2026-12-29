@@ -1,0 +1,314 @@
+<div class="app">
+  <header class="titlebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">{{BRAND_MARK}}</span>
+      <span class="brand-word">five</span>
+      <span class="brand-tag">五子棋</span>
+    </div>
+    <nav class="nav" aria-label="主导航">
+      <button class="nav-item active" data-nav="play">对弈</button>
+      <button class="nav-item" data-nav="review">复盘</button>
+      <button class="nav-item" data-nav="settings">设置</button>
+    </nav>
+    <div class="title-right">
+      <div class="engine-chip" id="engineChip" title="当前实际使用的引擎">
+        <i class="engine-dot"></i>
+        <span id="engineText">经典 MCTS</span>
+        <span class="engine-sep">·</span>
+        <span class="engine-level" id="engineLevel">中级</span>
+      </div>
+      <div class="wctl" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="close"></i></div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="board-col" aria-label="棋盘区域">
+      <div class="board-head">
+        <div class="rule-line">
+          <span class="rule-name">自由五子棋</span>
+          <span class="rule-meta">15 × 15 · 黑先 · 恰好连五胜 · 满盘和棋</span>
+        </div>
+        <div class="head-right">
+          <button class="head-btn" type="button" data-action="settings" data-if="turn thinking fallback won review">新对局</button>
+          <span class="live-chip" data-if="thinking"><i></i>AI 思考中</span>
+          <span class="move-count" id="moveCount">第 6 手</span>
+        </div>
+      </div>
+
+      <div class="board-outer">
+        <div class="board-frame">
+          <canvas id="board" width="800" height="800" role="img" aria-label="15 路五子棋棋盘"></canvas>
+        </div>
+      </div>
+
+      <div class="review-controls" data-if="review">
+        <div class="playback">
+          <button class="pbtn" aria-label="回到开局">⏮</button>
+          <button class="pbtn" aria-label="上一手">◀</button>
+          <button class="pbtn" aria-label="下一手">▶</button>
+          <button class="pbtn" aria-label="跳到终局">⏭</button>
+        </div>
+        <span class="play-label">第 <b>8</b> / 9 手</span>
+        <div class="spacer"></div>
+        <label class="mini-toggle"><input type="checkbox" checked><span>显示手数</span></label>
+      </div>
+
+      <div class="board-hints" data-if="turn fallback">
+        <span><kbd>单击</kbd> 落子</span>
+        <span><kbd>U</kbd> 悔棋</span>
+        <span><kbd>H</kbd> 提示</span>
+      </div>
+      <div class="board-hints" data-if="thinking">
+        <span><kbd>Esc</kbd> 取消思考</span>
+        <span>思考中不可落子</span>
+      </div>
+      <div class="board-hints" data-if="won">
+        <span>对局已结束 · 可「复盘本局」查看关键手，或「再来一局」</span>
+      </div>
+      <div class="board-hints" data-if="settings">
+        <span>规则与搜索设置在新对局生效</span>
+      </div>
+    </section>
+
+    <aside class="sidebar" aria-label="对局信息">
+      <div class="notice" data-if="fallback" role="status">
+        <span class="notice-ic" aria-hidden="true">!</span>
+        <div>
+          <b>已回退到经典 MCTS</b>
+          <p>模型「m1-v0.2」校验失败，本局仍可正常进行。</p>
+        </div>
+        <button class="linkbtn" type="button">详情</button>
+      </div>
+
+      <section class="card status-card" data-if="turn thinking fallback settings" aria-live="polite">
+        <div class="status-top">
+          <span class="eyebrow" id="statusEyebrow">当前局面</span>
+          <span class="turn-badge" id="turnBadge">你的回合</span>
+        </div>
+        <h2 class="status-title" id="statusTitle">轮到你落子</h2>
+        <p class="status-sub" id="statusSub">你执黑 · 轮到你落子</p>
+        <div class="players" data-if="turn fallback settings">
+          <span class="player"><i class="stone-dot black"></i>黑棋 · 你</span>
+          <span class="player"><i class="stone-dot white"></i>白棋 · AI（经典 MCTS）</span>
+        </div>
+        <div class="thinking-line" data-if="thinking">
+          <span class="stone-dot white"></span>
+          <span>白棋 · AI（经典 MCTS）</span>
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+      </section>
+
+      <section class="card result-card" data-if="won" aria-live="polite">
+        <span class="seal-win" aria-hidden="true">胜</span>
+        <div class="result-copy">
+          <span class="eyebrow">对局结束</span>
+          <h2>黑棋五连</h2>
+          <p>第 9 手 J8 · 你执黑</p>
+        </div>
+        <div class="result-actions">
+          <button class="btn primary" type="button" data-action="review">复盘本局</button>
+          <button class="btn ghost" type="button" data-action="play">再来一局</button>
+        </div>
+      </section>
+
+      <section class="card thinking-card" data-if="thinking" aria-live="polite">
+        <div class="card-head">
+          <span class="eyebrow">思考统计</span>
+          <span class="tag live"><i></i>进行中</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>1.8<small>s</small></b><span>用时 · 上限 2.0 s</span></div>
+          <div class="stat"><b>4,860</b><span>模拟次数</span></div>
+          <div class="stat"><b>9</b><span>实际深度</span></div>
+          <div class="stat"><b>2,700</b><span>nps</span></div>
+        </div>
+        <div class="card-head sub">
+          <span class="eyebrow">候选着法（示意）</span>
+          <span class="muted">Q · 访问数</span>
+        </div>
+        <div class="cands" id="candsThinking"></div>
+        <button class="btn outline full" id="btnCancel" type="button">取消思考 <kbd>Esc</kbd></button>
+      </section>
+
+      <section class="card analysis-card" data-if="review">
+        <div class="card-head">
+          <span class="eyebrow">局面评估</span>
+          <span class="tag">引擎示意数据</span>
+        </div>
+        <div class="eval-bar" role="img" aria-label="黑方胜率约 71%"><i style="width:71%"></i></div>
+        <div class="eval-legend"><span>黑 <b>71%</b></span><span><b>29%</b> 白</span></div>
+        <div class="eval-curve" aria-hidden="true">
+          <svg viewBox="0 0 320 64" preserveAspectRatio="none">
+            <polygon points="0,64 0,36 32,34 64,38 96,30 128,33 160,27 192,30 224,22 256,18 288,12 320,9 320,64"></polygon>
+            <polyline points="0,36 32,34 64,38 96,30 128,33 160,27 192,30 224,22 256,18 288,12 320,9"></polyline>
+          </svg>
+        </div>
+        <div class="curve-meta"><span>黑方胜率曲线</span><span>1–8 手 · 示意</span></div>
+        <div class="card-head sub">
+          <span class="eyebrow">候选着法 · 第 8 手后（示意）</span>
+          <span class="muted">Q · 访问数</span>
+        </div>
+        <div class="cands" id="candsReview"></div>
+        <p class="keymove"><span class="eyebrow">关键手</span>第 9 手 <b>J8</b> 形成五连</p>
+        <button class="btn outline full" id="btnAnalyze" type="button">重新分析当前局面</button>
+      </section>
+
+      <section class="card moves-card">
+        <div class="card-head">
+          <span class="eyebrow">棋谱</span>
+          <span class="muted" id="moveTotal">6 手</span>
+        </div>
+        <ol class="moves" id="movesList"></ol>
+      </section>
+
+      <div class="actions" data-if="turn thinking fallback">
+        <button class="btn outline" id="btnUndo" type="button"><span>悔棋</span><kbd>U</kbd></button>
+        <button class="btn accent" id="btnHint" type="button"><span>提示</span><kbd>H</kbd></button>
+      </div>
+      <div class="actions" data-if="settings">
+        <button class="btn outline" type="button" disabled><span>悔棋</span><kbd>U</kbd></button>
+        <button class="btn outline" type="button" disabled><span>提示</span><kbd>H</kbd></button>
+      </div>
+      <div class="review-actions" data-if="review">
+        <button class="btn primary" type="button" data-action="play">回到对弈</button>
+        <button class="btn ghost" type="button">导出棋谱</button>
+      </div>
+    </aside>
+  </main>
+
+  <div class="modal-backdrop" data-if="settings">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+      <header class="dialog-head">
+        <div>
+          <span class="eyebrow">设置</span>
+          <h2 id="dlgTitle">对弈与引擎</h2>
+        </div>
+        <button class="icon-btn" id="dlgClose" type="button" aria-label="关闭设置">×</button>
+      </header>
+      <div class="dialog-body">
+        <nav class="settings-tabs" aria-label="设置分组">
+          <button class="stab active" type="button" data-tab="game">对弈</button>
+          <button class="stab" type="button" data-tab="general">通用与外观</button>
+          <button class="stab" type="button" data-tab="ai">AI 与引擎</button>
+          <div class="cap-note">规则、模型与限制来自 <code>hello</code> 能力协商；规则字段随规则 schema 渲染，界面不写死规则。</div>
+        </nav>
+        <div class="settings-panes">
+          <div class="pane" data-pane="game">
+            <section class="set-sec">
+              <div class="set-label">规则</div>
+              <div class="fieldrow">
+                <select class="select" aria-label="规则">
+                  <option>自由五子棋（默认）</option>
+                  <option>连珠 · 禁手（插件）</option>
+                  <option>Swap2 开局（插件）</option>
+                </select>
+                <span class="field-note">15×15 · 黑先 · 恰好连五胜 · 满盘和棋 · 无禁手</span>
+              </div>
+            </section>
+            <section class="set-sec">
+              <div class="set-label">执子</div>
+              <div class="seg" role="group" aria-label="执子">
+                <button class="on" type="button">黑棋（先手）</button>
+                <button type="button">白棋（后手）</button>
+                <button type="button">随机</button>
+              </div>
+            </section>
+            <section class="set-sec">
+              <div class="set-label">难度 <span class="hint">预设，可在下方继续微调</span></div>
+              <div class="seg" role="group" aria-label="难度">
+                <button type="button">入门</button>
+                <button class="on" type="button">中级</button>
+                <button type="button">高级</button>
+                <button type="button">大师</button>
+                <button type="button">自定义</button>
+              </div>
+              <p class="field-note">中级 = 经典 MCTS · 思考时间上限 500 ms（预设数值以基准调优为准）</p>
+            </section>
+            <section class="set-sec">
+              <div class="set-label">高级搜索参数</div>
+              <div class="grid5">
+                <label class="field"><span>思考时间（ms）</span><input value="500" inputmode="numeric"><em>上限 30,000</em></label>
+                <label class="field"><span>最大模拟数</span><input value="不限" inputmode="numeric"><em>软上限</em></label>
+                <label class="field"><span>最大深度上限</span><input value="不限" inputmode="numeric"><em>MCTS 上限</em></label>
+                <label class="field"><span>线程数</span><input value="4" inputmode="numeric"><em>上限 8</em></label>
+                <label class="field"><span>模型</span>
+                  <select><option>不开模型（经典 MCTS）</option><option>m1-v0.2（ONNX · CPU）</option></select>
+                  <em>不可用时自动回退</em>
+                </label>
+              </div>
+              <p class="field-note warn-note">MCTS 下“深度”是上限，不是固定搜索深度；实际耗时、深度、模拟数、节点数与 nps 见思考统计。</p>
+            </section>
+          </div>
+
+          <div class="pane" data-pane="general" hidden>
+            <section class="set-sec">
+              <div class="set-label">外观</div>
+              <div class="set-row">
+                <div><b>主题</b><p class="field-note">示意：浅色为主，另提供同令牌的深色变体；默认跟随系统。</p></div>
+                <div class="seg"><button type="button">跟随系统</button><button class="on" type="button">浅色</button><button type="button">深色</button></div>
+              </div>
+              <div class="set-row">
+                <div><b>动效</b><p class="field-note">落子 180 ms · 终局高亮 420 ms；系统开启“减少动态效果”时自动降级。</p></div>
+                <label class="switch"><input type="checkbox" checked aria-label="动效"><span></span></label>
+              </div>
+              <div class="set-row">
+                <div><b>音效</b><p class="field-note">落子木质敲击、终局提示、非法操作轻提示；不做思考中的循环音。默认开/关待拍板。</p></div>
+                <label class="switch"><input type="checkbox" checked aria-label="音效"><span></span></label>
+              </div>
+              <div class="set-row">
+                <div><b>棋盘坐标</b><p class="field-note">显示列 A–O、行 1–15；A1 在左上角，坐标仅用于显示与记谱。</p></div>
+                <label class="switch"><input type="checkbox" checked aria-label="棋盘坐标"><span></span></label>
+              </div>
+              <div class="set-row">
+                <div><b>手数标记</b><p class="field-note">对局中只标最后一手（带形状区别的强调标记），复盘时显示手数。</p></div>
+                <div class="seg"><button class="on" type="button">仅复盘</button><button type="button">总是显示</button></div>
+              </div>
+            </section>
+          </div>
+
+          <div class="pane" data-pane="ai" hidden>
+            <section class="set-sec">
+              <div class="set-label">搜索引擎与模型</div>
+              <div class="engine-list">
+                <div class="engine-row">
+                  <span class="ok-dot" aria-hidden="true"></span>
+                  <div><b>经典 MCTS</b><span>内置 · 低/中难度与回退路径 · 可用</span></div>
+                  <span class="badge">当前</span>
+                </div>
+                <div class="engine-row">
+                  <span class="ok-dot" aria-hidden="true"></span>
+                  <div><b>策略 / 价值网络 m1-v0.2</b><span>ONNX Runtime · CPU · 高/大师难度 · 可用</span></div>
+                  <span class="badge soft">可选</span>
+                </div>
+                <div class="engine-row muted">
+                  <span class="ok-dot" style="background: var(--faint); box-shadow: none;" aria-hidden="true"></span>
+                  <div><b>m2-v0.1（预发布）</b><span>与当前 input_encoding_version 不匹配</span></div>
+                  <span class="badge soft">不可用</span>
+                </div>
+              </div>
+              <label class="check"><input type="checkbox" checked><span>模型不可用时自动回退到经典 MCTS，并在对局中提示实际使用的引擎</span></label>
+              <p class="field-note">引擎/模型的可用性、参数上限与深度语义以服务端能力声明为准；此处仅作示意。</p>
+            </section>
+          </div>
+        </div>
+      </div>
+      <footer class="dialog-foot">
+        <span class="foot-note">规则与搜索设置在新对局生效</span>
+        <div class="foot-actions">
+          <button class="btn ghost" id="dlgCancel" type="button">取消</button>
+          <button class="btn primary" id="dlgSave" type="button">保存并开始新对局</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<div class="reviewbar" id="reviewbar" role="toolbar" aria-label="评审场景切换">
+  <span class="rb-label">评审稿 v0.1 · 场景</span>
+  <button type="button" data-scene-btn="turn">轮到你</button>
+  <button type="button" data-scene-btn="thinking">AI 思考</button>
+  <button type="button" data-scene-btn="won">终局</button>
+  <button type="button" data-scene-btn="review">复盘</button>
+  <button type="button" data-scene-btn="settings">设置</button>
+  <button type="button" data-scene-btn="fallback">回退提示</button>
+</div>
